@@ -1,4 +1,6 @@
-"out/" 
-"sources.txt" 
-"*.class" 
-".DS_Store" 
+out/
+sources.txt
+*.class
+.DS_Store
+hs_err_pid*.log
+replay_pid*.log
