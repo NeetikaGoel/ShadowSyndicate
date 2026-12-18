@@ -37,7 +37,6 @@ public class Grid {
     public boolean isWalkable(int r, int c) {
     if (!isInside(r, c)) return false;
     CellType type = cells[r][c].getType();
-    // Player MUST be able to walk on EMPTY, GOLD, and EXIT
     return type != CellType.WALL; 
 }
 
@@ -47,9 +46,6 @@ public class Grid {
         }
     }
 
-    /**
-     * Fixes the error in GameInitializer.
-     */
     public void setCellGold(int r, int c, int gold) {
         if (isInside(r, c)) {
             cells[r][c].setGold(gold);

@@ -16,7 +16,7 @@ public class GameState {
     private List<Guard> guards;
     private List<Thief> thieves;
     private int goldRemaining;
-    private int initialLevelGold; // Needed for % threshold calculations
+    private int initialLevelGold; 
     private boolean gameOver;
     private Level level;
 
@@ -32,10 +32,9 @@ public class GameState {
        
     }
 
-    // Snapshot constructor for Phase 6 (Persistence/Saves)
     public GameState(GameState other) {
         this.currentLevelId = other.currentLevelId;
-        this.grid = other.grid; // In a deep copy, you'd clone the grid
+        this.grid = other.grid; 
         this.player = new Player(other.player);
         this.guards = new ArrayList<Guard>(other.guards);
         this.thieves = new ArrayList<Thief>(other.thieves);
@@ -49,10 +48,8 @@ public class GameState {
 
     public int getCurrentLevelId() { return currentLevelId; }
     public void setCurrentLevelId(int currentLevelId) { this.currentLevelId = currentLevelId; }
-
     public Grid getGrid() { return grid; }
     public void setGrid(Grid grid) { this.grid = grid; }
-
     public Level getLevel() { return level; }
 public void setLevel(Level level) { this.level = level; }
     public Player getPlayer() { return player; }
@@ -68,7 +65,6 @@ public void setLevel(Level level) { this.level = level; }
     public void setGoldRemaining(int goldRemaining) {
         this.goldRemaining = Math.max(0, goldRemaining);
     }
-
     public int getInitialLevelGold() { return initialLevelGold; }
     public void setInitialLevelGold(int initialLevelGold) { this.initialLevelGold = initialLevelGold; }
 
@@ -85,9 +81,8 @@ public void setLevel(Level level) { this.level = level; }
     public boolean isExitUnlocked() {
     if (initialLevelGold == 0) return true;
     double currentGoldPct = (double) player.getGold() / initialLevelGold;
-    
-    // Check against config thresholds
-    double threshold = 0.5; // Default
+
+    double threshold = 0.5;
     if (currentLevelId == 2) threshold = 0.7;
     if (currentLevelId == 3) threshold = 0.9;
     

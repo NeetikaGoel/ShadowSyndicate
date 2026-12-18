@@ -8,8 +8,7 @@ import java.util.List;
 
 public class LevelManager {
     public static Level createLevel(int levelId, int ignoredSize) {
-        // NEW SCALING: 
-        // Lvl 1: 10 (Intro), Lvl 2: 15 (Old Lvl 1 style), Lvl 3: 22 (Manageable Challenge)
+
         int size = (levelId == 1) ? 10 : (levelId == 2) ? 15 : 22;
         Grid grid = MazeGenerator.generate(size); 
         
@@ -38,7 +37,7 @@ public class LevelManager {
             return new Level(2, grid, guards, thieves, 200);
         } 
         
-        // Level 3: Medium grid, 4 Guards, vision (5) - balanced difficulty
+        // Level 3: Medium grid, 4 Guards, vision (5) 
         guards.add(new Guard(4, 4, 40, Direction.RIGHT, new int[][]{{4,4}, {4,18}}, 5));
         guards.add(new Guard(18, 18, 40, Direction.LEFT, new int[][]{{18,18}, {18,4}}, 5));
         guards.add(new Guard(10, 10, 50, Direction.UP, new int[][]{{10,10}, {2,10}}, 5));

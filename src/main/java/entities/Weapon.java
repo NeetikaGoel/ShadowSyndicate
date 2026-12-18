@@ -22,9 +22,9 @@ public class Weapon {
 
     public int getEffectiveness() { return effectiveness; }
     public void setEffectiveness(int effectiveness) { 
-    // Clamp between 0 and 100 for consistent UI progress bars
-    this.effectiveness = Math.min(100, Math.max(0, effectiveness)); 
-}
+        // Clamp between 0 and 100 for consistent UI progress bars
+        this.effectiveness = Math.min(100, Math.max(0, effectiveness)); 
+    }
 
     public boolean isUsable() {
         return effectiveness > 0;

@@ -85,8 +85,7 @@ public class GameStateManager {
             return new ActionResult(false, "NO WEAPON! You cannot fight unarmed. Life lost.");
         }
 
-        // Degradation logic
-        int degradation = Math.max(15, enemyStr * 2); // Increased for visibility on bar
+        int degradation = Math.max(15, enemyStr * 2); 
         w.setEffectiveness(Math.max(0, w.getEffectiveness() - degradation));
 
         if (enemy instanceof Guard) {
@@ -108,7 +107,6 @@ public class GameStateManager {
     private ActionResult checkExit(int r, int c) {
         if (r == state.getExitRow() && c == state.getExitCol()) {
             int playerGold = state.getPlayer().getGold();
-            // Calculate 80% threshold
             int totalAvailable = state.getInitialLevelGold();
             int requiredGold = (int) (totalAvailable * 0.8);
             
@@ -122,7 +120,6 @@ public class GameStateManager {
         return new ActionResult(true, "Proceeding...");
     }
 
-    // ... (Keep handlePlayerDefeat, processEnemyTurn, isPlayerDetectedBy, refreshGridEntities as they were)
     private void handlePlayerDefeat(Object killer) {
         Player p = state.getPlayer();
         p.setLives(p.getLives() - 1);
@@ -175,7 +172,6 @@ public class GameStateManager {
     for (int r = 0; r < grid.getRows(); r++) {
         for (int c = 0; c < grid.getCols(); c++) {
             CellType type = grid.getCell(r, c).getType();
-            // Clear any cell that contains a dynamic entity
             if (type == CellType.PLAYER || type == CellType.GUARD || type == CellType.THIEF) {
                 if (r == state.getExitRow() && c == state.getExitCol()) {
                     grid.setCellType(r, c, CellType.EXIT);
@@ -185,11 +181,10 @@ public class GameStateManager {
             }
         }
     }
-    // Re-draw current positions
+
     for (Guard g : state.getGuards()) if (g.isAlive()) grid.setCellType(g.getRow(), g.getCol(), CellType.GUARD);
     for (Thief t : state.getThieves()) if (t.isAlive()) grid.setCellType(t.getRow(), t.getCol(), CellType.THIEF);
-    
-    // Set player last so they always appear on top
+ 
     grid.setCellType(state.getPlayer().getY(), state.getPlayer().getX(), CellType.PLAYER);
 }
 

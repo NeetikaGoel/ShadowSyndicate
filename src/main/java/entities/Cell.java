@@ -15,6 +15,7 @@ public class Cell {
         this.gold = 0;
     }
 
+    //Getter and setter for controlling access of objects
     public int getRow() { return row; }
     public int getCol() { return col; }
     
