@@ -8,8 +8,7 @@ import java.util.*;
 public class GameInitializer {
 
     public static GameState initializeGame(int levelId) {
-  
-        Random deterministicRand = new Random(42);
+        Random deterministicRand = new Random(42042L + levelId * 971L);
         GameState state = new GameState();
 
         int size = GameConfig.GRID_SIZE_L1;
@@ -18,6 +17,7 @@ public class GameInitializer {
 
         Level level = LevelManager.createLevel(levelId, size); 
         Grid grid = level.getGrid();
+        state.setLevel(level);
         state.setGrid(grid);
         state.setCurrentLevelId(levelId);
 
@@ -37,6 +37,7 @@ public class GameInitializer {
 
         int totalGoldInLevel = setupGold(state, deterministicRand);
         state.setInitialLevelGold(totalGoldInLevel);
+        state.setGoldRemaining(totalGoldInLevel);
 
         return state;
     }
@@ -83,21 +84,35 @@ public class GameInitializer {
             }
         }
         
-        int goldNodes = (grid.getRows() * grid.getCols()) / 12; 
-        for (int i = 0; i < goldNodes; i++) {
-            int r = rand.nextInt(grid.getRows());
-            int c = rand.nextInt(grid.getCols());
-            
-            if (grid.isInside(r, c) && grid.getCell(r, c).getType() == CellType.EMPTY) {
-                if (!(r == state.getPlayer().getY() && c == state.getPlayer().getX()) &&
-                    !(r == state.getExitRow() && c == state.getExitCol())) {
-                    
-                    grid.setCellType(r, c, CellType.GOLD);
-                    grid.getCell(r, c).setGold(25); 
-                    total += 25;
-                }
+        int goldNodes = Math.max(8, (grid.getRows() * grid.getCols()) / 12);
+        List<Cell> candidates = new ArrayList<>();
+        for (int r = 0; r < grid.getRows(); r++) {
+            for (int c = 0; c < grid.getCols(); c++) {
+                if (grid.getCell(r, c).getType() != CellType.EMPTY) continue;
+                if (r == state.getPlayer().getY() && c == state.getPlayer().getX()) continue;
+                if (r == state.getExitRow() && c == state.getExitCol()) continue;
+                if (isOccupiedByEnemy(state, r, c)) continue;
+                candidates.add(grid.getCell(r, c));
             }
         }
+        Collections.shuffle(candidates, rand);
+        int placed = Math.min(goldNodes, candidates.size());
+        for (int i = 0; i < placed; i++) {
+            Cell cell = candidates.get(i);
+            grid.setCellType(cell.getRow(), cell.getCol(), CellType.GOLD);
+            cell.setGold(25);
+            total += 25;
+        }
         return total;
+    }
+
+    private static boolean isOccupiedByEnemy(GameState state, int row, int col) {
+        for (Guard guard : state.getGuards()) {
+            if (guard.isAlive() && (guard.getRow() == row && guard.getCol() == col || guard.isOnPatrolLane(row, col))) return true;
+        }
+        for (Thief thief : state.getThieves()) {
+            if (thief.isAlive() && thief.getRow() == row && thief.getCol() == col) return true;
+        }
+        return false;
     }
 }

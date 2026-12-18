@@ -38,16 +38,15 @@ public class GameStateManager {
             ActionResult combatRes = resolveCombat(enemy, detected);
             
             if (combatRes.isSuccess()) {
-    // 1. Move player to the dead enemy's spot
-    player.setY(nextR);
-    player.setX(nextC);
-    
-    // 2. Clear the grid and redraw immediately 
-   
-    refreshGridEntities(); 
-  
-    return combatRes;
-} else {
+                player.setY(nextR);
+                player.setX(nextC);
+                if (processEnemyTurn()) {
+                    return new ActionResult(false, "DETECTED! You lost a life and returned to the entrance.");
+                }
+                ActionResult exitResult = checkExit(nextR, nextC);
+                if (!"Proceeding...".equals(exitResult.getMessage())) return exitResult;
+                return combatRes;
+            } else {
                 refreshGridEntities();
                 return combatRes;
             }
@@ -59,12 +58,17 @@ public class GameStateManager {
 
         // 3. GOLD COLLECTION
         if (grid.getCell(nextR, nextC).getType() == CellType.GOLD) {
-            player.setGold(player.getGold() + grid.getCell(nextR, nextC).getGold());
+            int pickup = grid.getCell(nextR, nextC).getGold();
+            player.setGold(player.getGold() + pickup);
+            state.setGoldRemaining(state.getGoldRemaining() - pickup);
+            grid.getCell(nextR, nextC).setGold(0);
             grid.setCellType(nextR, nextC, CellType.EMPTY);
         }
 
         // 4. ENEMY TURN
-        processEnemyTurn();
+        if (processEnemyTurn()) {
+            return new ActionResult(false, "DETECTED! You lost a life and returned to the entrance.");
+        }
 
         // 5. EXIT CHECK
         return checkExit(nextR, nextC);
@@ -92,7 +96,10 @@ public class GameStateManager {
             ((Guard)enemy).setAlive(false);
         } else {
             Thief t = (Thief)enemy;
-            p.setGold(p.getGold() + t.getGold()); 
+            int recoveredGold = t.getGold();
+            p.setGold(p.getGold() + recoveredGold);
+            state.setGoldRemaining(state.getGoldRemaining() - recoveredGold);
+            t.setGold(0);
             t.setAlive(false);
         }
 
@@ -106,15 +113,12 @@ public class GameStateManager {
 
     private ActionResult checkExit(int r, int c) {
         if (r == state.getExitRow() && c == state.getExitCol()) {
-            int playerGold = state.getPlayer().getGold();
-            int totalAvailable = state.getInitialLevelGold();
-            int requiredGold = (int) (totalAvailable * 0.8);
-            
-            if (playerGold >= requiredGold) {
+            int missingGold = Math.max(0, state.getRequiredGoldToExtract() - state.getPlayer().getGold());
+            if (missingGold == 0) {
                 state.setGameOver(true);
                 return new ActionResult(true, "MISSION ACCOMPLISHED: Ledger Secured!");
             } else {
-                return new ActionResult(false, "LOCKED: You need " + (requiredGold - playerGold) + " more gold (80% quota)!");
+                return new ActionResult(false, "EXTRACTION LOCKED: Recover " + missingGold + " more gold to reach quota.");
             }
         }
         return new ActionResult(true, "Proceeding...");
@@ -125,26 +129,39 @@ public class GameStateManager {
         p.setLives(p.getLives() - 1);
         if (killer instanceof Thief) {
             Thief t = (Thief)killer;
-            t.setGold(t.getGold() + p.getGold()); 
+            int stolenGold = p.getGold();
+            t.setGold(t.getGold() + stolenGold);
+            state.setGoldRemaining(state.getGoldRemaining() + stolenGold);
             p.setGold(0);
         } 
         p.setX(1); p.setY(1);
         checkGameOver();
     }
 
-    private void processEnemyTurn() {
+    private boolean processEnemyTurn() {
         for (Guard g : state.getGuards()) {
             if (g.isAlive()) {
                 g.updatePatrol();
-                if (isPlayerDetectedBy(g)) { handlePlayerDefeat(g); return; }
+                boolean collided = g.getRow() == state.getPlayer().getY() && g.getCol() == state.getPlayer().getX();
+                if (collided || isPlayerDetectedBy(g)) {
+                    handlePlayerDefeat(g);
+                    refreshGridEntities();
+                    return true;
+                }
             }
         }
         for (Thief t : state.getThieves()) {
             if (t.isAlive()) {
-                if (isPlayerDetectedBy(t)) { handlePlayerDefeat(t); return; }
+                boolean collided = t.getRow() == state.getPlayer().getY() && t.getCol() == state.getPlayer().getX();
+                if (collided || isPlayerDetectedBy(t)) {
+                    handlePlayerDefeat(t);
+                    refreshGridEntities();
+                    return true;
+                }
             }
         }
         refreshGridEntities();
+        return false;
     }
 
     private boolean isPlayerDetectedBy(Object e) {

@@ -34,16 +34,19 @@ public class GameState {
 
     public GameState(GameState other) {
         this.currentLevelId = other.currentLevelId;
-        this.grid = other.grid; 
-        this.player = new Player(other.player);
-        this.guards = new ArrayList<Guard>(other.guards);
-        this.thieves = new ArrayList<Thief>(other.thieves);
+        this.grid = other.grid == null ? null : new Grid(other.grid);
+        this.player = other.player == null ? null : new Player(other.player);
+        this.guards = new ArrayList<Guard>();
+        if (other.guards != null) for (Guard guard : other.guards) this.guards.add(new Guard(guard));
+        this.thieves = new ArrayList<Thief>();
+        if (other.thieves != null) for (Thief thief : other.thieves) this.thieves.add(new Thief(thief));
         this.goldRemaining = other.goldRemaining;
         this.initialLevelGold = other.initialLevelGold;
         this.gameOver = other.gameOver;
         this.exitRow = other.exitRow;
         this.exitCol = other.exitCol;
-        this.level=other.level;
+        this.level = other.level == null ? null : new Level(other.level.getLevelId(), this.grid, this.guards,
+                this.thieves, other.level.getWeaponGoldThreshold());
     }
 
     public int getCurrentLevelId() { return currentLevelId; }
@@ -51,7 +54,7 @@ public class GameState {
     public Grid getGrid() { return grid; }
     public void setGrid(Grid grid) { this.grid = grid; }
     public Level getLevel() { return level; }
-public void setLevel(Level level) { this.level = level; }
+    public void setLevel(Level level) { this.level = level; }
     public Player getPlayer() { return player; }
     public void setPlayer(Player player) { this.player = player; }
 
@@ -66,7 +69,11 @@ public void setLevel(Level level) { this.level = level; }
         this.goldRemaining = Math.max(0, goldRemaining);
     }
     public int getInitialLevelGold() { return initialLevelGold; }
-    public void setInitialLevelGold(int initialLevelGold) { this.initialLevelGold = initialLevelGold; }
+    public void setInitialLevelGold(int initialLevelGold) { this.initialLevelGold = Math.max(0, initialLevelGold); }
+
+    public int getRequiredGoldToExtract() {
+        return (int) (((long) initialLevelGold * GameConfig.EXTRACTION_GOLD_PERCENT + 99L) / 100L);
+    }
 
     public boolean isGameOver() { return gameOver; }
     public void setGameOver(boolean gameOver) { this.gameOver = gameOver; }
@@ -79,15 +86,8 @@ public void setLevel(Level level) { this.level = level; }
 
 
     public boolean isExitUnlocked() {
-    if (initialLevelGold == 0) return true;
-    double currentGoldPct = (double) player.getGold() / initialLevelGold;
-
-    double threshold = 0.5;
-    if (currentLevelId == 2) threshold = 0.7;
-    if (currentLevelId == 3) threshold = 0.9;
-    
-    return currentGoldPct >= threshold;
-}
+        return player != null && player.getGold() >= getRequiredGoldToExtract();
+    }
 
     @Override
     public String toString() {

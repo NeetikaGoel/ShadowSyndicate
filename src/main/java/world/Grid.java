@@ -15,6 +15,20 @@ public class Grid {
         initializeEmptyGrid();
     }
 
+    public Grid(Grid other) {
+        this.rows = other.rows;
+        this.cols = other.cols;
+        this.cells = new Cell[rows][cols];
+        for (int r = 0; r < rows; r++) {
+            for (int c = 0; c < cols; c++) {
+                Cell source = other.cells[r][c];
+                Cell copy = new Cell(r, c, source.getType());
+                copy.setGold(source.getGold());
+                cells[r][c] = copy;
+            }
+        }
+    }
+
     private void initializeEmptyGrid() {
         for (int r = 0; r < rows; r++) {
             for (int c = 0; c < cols; c++) {

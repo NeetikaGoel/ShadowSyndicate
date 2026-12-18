@@ -17,6 +17,16 @@ public class Thief {
         this.visionRange = visionRange;
     }
 
+    public Thief(Thief other) {
+        this.row = other.row;
+        this.col = other.col;
+        this.strength = other.strength;
+        this.gold = other.gold;
+        this.visionRange = other.visionRange;
+        this.direction = other.direction;
+        this.alive = other.alive;
+    }
+
     // Getters
     public int getRow() { return row; }
     public int getCol() { return col; }

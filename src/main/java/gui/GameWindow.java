@@ -48,6 +48,7 @@ import java.awt.geom.RoundRectangle2D;
 import java.io.File;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.prefs.Preferences;
 
 /** The command center and tactical board for Ledger of Gold. */
 public class GameWindow extends JFrame {
@@ -77,7 +78,9 @@ public class GameWindow extends JFrame {
     private JProgressBar goldProgress;
     private JProgressBar integrityProgress;
     private JLabel integrityValue;
-    private int unlockedLevels = 1;
+    private JLabel availableCount;
+    private final Preferences progressStore = Preferences.userNodeForPackage(GameWindow.class);
+    private int unlockedLevels = Math.max(1, Math.min(3, progressStore.getInt("unlockedLevels", 1)));
     private int moveCount;
     private boolean paused;
     private boolean missionPassed;
@@ -127,6 +130,7 @@ public class GameWindow extends JFrame {
     private void showMainMenu() {
         paused = false;
         missionPassed = false;
+        cards.removeAll();
         JPanel menu = new BackdropPanel(backdrop);
         menu.setLayout(new BorderLayout(36, 20));
         menu.setBorder(new EmptyBorder(24, 34, 18, 34));
@@ -269,9 +273,9 @@ public class GameWindow extends JFrame {
         JPanel heading = new JPanel(new BorderLayout());
         heading.setOpaque(false);
         JLabel title = label("MISSION SELECT", 15, TEXT, true);
-        JLabel count = label("01 / 03 AVAILABLE", 10, GOLD, true);
+        availableCount = label(String.format("%02d / 03 AVAILABLE", unlockedLevels), 10, GOLD, true);
         heading.add(title, BorderLayout.WEST);
-        heading.add(count, BorderLayout.EAST);
+        heading.add(availableCount, BorderLayout.EAST);
         panel.add(heading, BorderLayout.NORTH);
 
         JPanel list = new JPanel(new GridLayout(3, 1, 0, 10));
@@ -371,6 +375,9 @@ public class GameWindow extends JFrame {
         controls.add(new KeyCap("W")); controls.add(new KeyCap("A")); controls.add(new KeyCap("S")); controls.add(new KeyCap("D"));
         JLabel movement = label("MOVE", 9, MUTED, true);
         controls.add(movement);
+        controls.add(Box.createHorizontalStrut(5));
+        controls.add(new KeyCap("R"));
+        controls.add(label("RESTART", 9, MUTED, true));
         controls.add(Box.createHorizontalStrut(10));
         controls.add(new QuietButton("MAIN MENU", this::confirmMainMenu));
         footer.add(controls, BorderLayout.EAST);
@@ -474,6 +481,7 @@ public class GameWindow extends JFrame {
         bind("A", "moveLeftA", () -> move(Direction.LEFT));
         bind("RIGHT", "moveRight", () -> move(Direction.RIGHT));
         bind("D", "moveRightD", () -> move(Direction.RIGHT));
+        bind("R", "retry", this::restartCurrentLevel);
         bind("ESCAPE", "pause", this::togglePause);
         bind("H", "help", () -> showHelpDialog(gameScreen));
     }
@@ -488,8 +496,8 @@ public class GameWindow extends JFrame {
     private void move(Direction direction) {
         if (paused || missionPassed || manager == null) return;
         ActionResult result = manager.movePlayer(direction);
-        moveCount++;
         String message = result.getMessage();
+        if (!"OUT OF BOUNDS.".equals(message) && !"PATH BLOCKED.".equals(message)) moveCount++;
         if (message == null || message.trim().isEmpty() || "Proceeding...".equals(message)) {
             message = "PATROL MOVED  ·  Continue toward the gold.";
         }
@@ -498,6 +506,7 @@ public class GameWindow extends JFrame {
             if (result.isSuccess() && message.contains("ACCOMPLISHED")) {
                 missionPassed = true;
                 unlockedLevels = Math.min(3, Math.max(unlockedLevels, manager.getState().getCurrentLevelId() + 1));
+                progressStore.putInt("unlockedLevels", unlockedLevels);
                 actionMessage.setText("LEDGER SECURED  ·  Operation complete. Press Esc to return to command.");
             } else {
                 actionMessage.setText("OPERATION FAILED  ·  Press Esc to return to command.");
@@ -526,7 +535,7 @@ public class GameWindow extends JFrame {
     }
 
     private int requiredGold(GameState state) {
-        return (int) (state.getInitialLevelGold() * 0.8);
+        return state.getRequiredGoldToExtract();
     }
 
     private String livesDisplay(int lives) {
@@ -570,6 +579,23 @@ public class GameWindow extends JFrame {
             actionMessage.setText("OPERATION RESUMED  ·  Watch the patrol lanes.");
             board.repaint();
         }
+    }
+
+    private void restartCurrentLevel() {
+        if (manager == null) return;
+        JDialog dialog = createDialog("RESTART OPERATION?", 430, 260);
+        JPanel body = dialogBody();
+        body.add(label("This run will reset to the insertion point.", 13, TEXT, false));
+        body.add(Box.createVerticalStrut(18));
+        body.add(new ActionButton("RESTART OPERATION", "Begin this operation again", GOLD, INK, () -> {
+            int levelId = manager.getState().getCurrentLevelId();
+            dialog.dispose();
+            startLevel(levelId);
+        }));
+        body.add(Box.createVerticalStrut(8));
+        body.add(new QuietButton("KEEP PLAYING", dialog::dispose));
+        dialog.add(body, BorderLayout.CENTER);
+        dialog.setVisible(true);
     }
 
     private void showPauseDialog() {

@@ -4,9 +4,13 @@ import enums.CellType;
 import java.util.Random;
 
 public class MazeGenerator {
-    private static final Random random = new Random(42); 
-
     public static Grid generate(int size) {
+        return generate(size, 42L);
+    }
+
+    public static Grid generate(int size, long seed) {
+        if (size < 5) throw new IllegalArgumentException("Maze size must be at least 5.");
+        Random random = new Random(seed);
         Grid grid = new Grid(size, size);
 
         for (int i = 0; i < size; i++) {
