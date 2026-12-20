@@ -1,128 +1,166 @@
 package entities;
 
 import enums.Direction;
-import world.Grid;
-import enums.CellType;
+import enums.GuardMode;
+import enums.GuardType;
 
+/** A guard's data plus its fixed patrol. Reactions to the player live in GameStateManager. */
 public class Guard {
-    private int row, col, strength, visionRange, patrolIndex;
-    private Direction direction;
-    private boolean alive, movingForward;
-    private int[][] patrolPath;
+    private final GuardType type;
+    private final int[][] patrolPath;
+    private final boolean loop;
+    private final Direction[] facings;
+    private final int dwell;
+    private final Direction startDirection;
 
-    public Guard(int row, int col, int strength, Direction direction, int[][] patrolPath, int visionRange) {
-        this.row = row;
-        this.col = col;
-        this.strength = strength;
-        this.direction = direction;
+    private int row;
+    private int col;
+    private int patrolIndex;
+    private int dwellCounter;
+    private boolean movingForward = true;
+    private Direction direction;
+    private GuardMode mode = GuardMode.PATROL;
+    private int targetRow;
+    private int targetCol;
+    private int timer;
+    private boolean stunned;
+    private boolean alive = true;
+    private boolean bodyFound;
+
+    /** A guard who walks between waypoints, either back and forth or in a loop. */
+    public Guard(GuardType type, boolean loop, int[][] patrolPath) {
+        this.type = type;
+        this.loop = loop;
         this.patrolPath = patrolPath;
-        this.patrolIndex = patrolPath != null && patrolPath.length > 1 ? 1 : 0;
-        this.movingForward = true;
-        this.alive = true;
-        this.visionRange = visionRange;
+        this.facings = null;
+        this.dwell = 0;
+        this.startDirection = Direction.toward(patrolPath[0][0], patrolPath[0][1],
+                patrolPath[1][0], patrolPath[1][1], Direction.DOWN);
+        resetToPost();
     }
 
+    /** A sentry who holds one tile and cycles through facings. */
+    public Guard(int row, int col, int dwell, Direction[] facings) {
+        this.type = GuardType.SENTRY;
+        this.loop = false;
+        this.patrolPath = new int[][]{{row, col}};
+        this.facings = facings;
+        this.dwell = dwell;
+        this.startDirection = facings[0];
+        resetToPost();
+    }
+
+    /** Patrol data never changes, so copies share it. */
     public Guard(Guard other) {
+        this.type = other.type;
+        this.patrolPath = other.patrolPath;
+        this.loop = other.loop;
+        this.facings = other.facings;
+        this.dwell = other.dwell;
+        this.startDirection = other.startDirection;
         this.row = other.row;
         this.col = other.col;
-        this.strength = other.strength;
-        this.visionRange = other.visionRange;
         this.patrolIndex = other.patrolIndex;
-        this.direction = other.direction;
-        this.alive = other.alive;
+        this.dwellCounter = other.dwellCounter;
         this.movingForward = other.movingForward;
-        if (other.patrolPath != null) {
-            this.patrolPath = new int[other.patrolPath.length][2];
-            for (int i = 0; i < other.patrolPath.length; i++) {
-                this.patrolPath[i][0] = other.patrolPath[i][0];
-                this.patrolPath[i][1] = other.patrolPath[i][1];
-            }
-        }
+        this.direction = other.direction;
+        this.mode = other.mode;
+        this.targetRow = other.targetRow;
+        this.targetCol = other.targetCol;
+        this.timer = other.timer;
+        this.stunned = other.stunned;
+        this.alive = other.alive;
+        this.bodyFound = other.bodyFound;
     }
 
-    public void updatePatrol() {
-        if (!alive || patrolPath == null || patrolPath.length <= 1) return;
-
-        if (row == patrolPath[patrolIndex][0] && col == patrolPath[patrolIndex][1]) {
-            advancePatrolTarget();
-        }
-
-        int targetR = patrolPath[patrolIndex][0];
-        int targetC = patrolPath[patrolIndex][1];
-        int nextR = row;
-        int nextC = col;
-        if (row != targetR) nextR += Integer.compare(targetR, row);
-        else if (col != targetC) nextC += Integer.compare(targetC, col);
-
-        if (nextR < row) direction = Direction.UP;
-        else if (nextR > row) direction = Direction.DOWN;
-        else if (nextC < col) direction = Direction.LEFT;
-        else if (nextC > col) direction = Direction.RIGHT;
-
-        row = nextR;
-        col = nextC;
+    public final void resetToPost() {
+        row = patrolPath[0][0];
+        col = patrolPath[0][1];
+        patrolIndex = patrolPath.length > 1 ? 1 : 0;
+        dwellCounter = 0;
+        movingForward = true;
+        direction = startDirection;
+        mode = GuardMode.PATROL;
+        timer = 0;
+        stunned = false;
     }
 
-    private void advancePatrolTarget() {
-        if (movingForward) {
-            patrolIndex++;
-            if (patrolIndex >= patrolPath.length) {
-                patrolIndex = patrolPath.length - 2;
-                movingForward = false;
-            }
-        } else {
-            patrolIndex--;
-            if (patrolIndex < 0) {
-                patrolIndex = 1;
-                movingForward = true;
-            }
+    /** One patrol turn. Changing direction takes the whole turn, so players can read it coming. */
+    public void patrolStep() {
+        if (facings != null) {
+            dwellCounter++;
+            direction = facings[(dwellCounter / dwell) % facings.length];
+            return;
         }
+        if (row == patrolPath[patrolIndex][0] && col == patrolPath[patrolIndex][1]) advanceWaypoint();
+        Direction wanted = Direction.toward(row, col, patrolPath[patrolIndex][0], patrolPath[patrolIndex][1], direction);
+        if (wanted != direction) {
+            direction = wanted;
+            return;
+        }
+        row += direction.dr;
+        col += direction.dc;
     }
 
-    /** Clears walls from each patrol lane so guards follow a readable, traversable route. */
-    public void carvePatrolLane(Grid grid) {
-        if (grid == null || patrolPath == null) return;
-        for (int point = 0; point < patrolPath.length - 1; point++) {
-            int r = patrolPath[point][0];
-            int c = patrolPath[point][1];
-            int targetR = patrolPath[point + 1][0];
-            int targetC = patrolPath[point + 1][1];
-            while (r != targetR) {
-                r += Integer.compare(targetR, r);
-                if (grid.isInside(r, c) && grid.getCell(r, c).getType() == CellType.WALL) {
-                    grid.setCellType(r, c, CellType.EMPTY);
-                }
-            }
-            while (c != targetC) {
-                c += Integer.compare(targetC, c);
-                if (grid.isInside(r, c) && grid.getCell(r, c).getType() == CellType.WALL) {
-                    grid.setCellType(r, c, CellType.EMPTY);
-                }
-            }
+    private void advanceWaypoint() {
+        if (loop) {
+            patrolIndex = (patrolIndex + 1) % patrolPath.length;
+            return;
         }
+        if (movingForward && patrolIndex == patrolPath.length - 1) movingForward = false;
+        else if (!movingForward && patrolIndex == 0) movingForward = true;
+        patrolIndex += movingForward ? 1 : -1;
     }
 
-    public boolean isOnPatrolLane(int row, int col) {
-        if (patrolPath == null) return false;
-        for (int point = 0; point < patrolPath.length - 1; point++) {
-            int startR = patrolPath[point][0];
-            int startC = patrolPath[point][1];
-            int endR = patrolPath[point + 1][0];
-            int endC = patrolPath[point + 1][1];
-            if (startC == endC && col == startC && row >= Math.min(startR, endR) && row <= Math.max(startR, endR)) return true;
-            if (startR == endR && row == startR && col >= Math.min(startC, endC) && col <= Math.max(startC, endC)) return true;
-            if (row == startR && col == startC) return true;
-        }
-        int last = patrolPath.length - 1;
-        return row == patrolPath[last][0] && col == patrolPath[last][1];
+    public void investigate(int row, int col) {
+        mode = GuardMode.INVESTIGATE;
+        setTarget(row, col);
     }
 
-    // Getters and Setters
+    public void chase(int row, int col) {
+        mode = GuardMode.CHASE;
+        setTarget(row, col);
+    }
+
+    public void search(int turns) {
+        mode = GuardMode.SEARCH;
+        timer = turns;
+    }
+
+    /** Heads back to the waypoint it was walking toward before being disturbed. */
+    public void returnToPatrol() {
+        mode = GuardMode.RETURN;
+        setTarget(patrolPath[patrolIndex][0], patrolPath[patrolIndex][1]);
+    }
+
+    public void resumePatrol() { mode = GuardMode.PATROL; }
+
+    public void setTarget(int row, int col) { targetRow = row; targetCol = col; }
+    public void step(Direction d) { direction = d; row += d.dr; col += d.dc; }
+    public int tickTimer() { return --timer; }
+
+    public GuardType getType() { return type; }
+    public int[][] getPatrolPath() { return patrolPath; }
+    public boolean isLoop() { return loop; }
     public int getRow() { return row; }
     public int getCol() { return col; }
-    public int getStrength() { return strength; }
+    public int getStrength() { return type.strength; }
+    public int getVisionRange() { return type.visionRange; }
     public Direction getDirection() { return direction; }
+    public void setDirection(Direction direction) { this.direction = direction; }
+    public GuardMode getMode() { return mode; }
+    public int getTargetRow() { return targetRow; }
+    public int getTargetCol() { return targetCol; }
+    public boolean isStunned() { return stunned; }
+    public void setStunned(boolean stunned) { this.stunned = stunned; }
     public boolean isAlive() { return alive; }
     public void setAlive(boolean alive) { this.alive = alive; }
-    public int getVisionRange() { return visionRange; }
+    public boolean isBodyFound() { return bodyFound; }
+    public void setBodyFound(boolean bodyFound) { this.bodyFound = bodyFound; }
+
+    /** Compact description of everything that affects future behavior. */
+    public String signature() {
+        return row + "," + col + "," + direction.ordinal() + "," + mode.ordinal() + "," + patrolIndex + ","
+                + movingForward + "," + (dwell == 0 ? 0 : dwellCounter % (dwell * facings.length)) + "," + timer + "," + alive;
+    }
 }

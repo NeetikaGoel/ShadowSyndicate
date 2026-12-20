@@ -1,73 +1,71 @@
 package entities;
 
+import enums.Direction;
+
 public class Player {
-    private int levelId;
     private int x;
     private int y;
-    private int health;
-    private int lives;
+    private int lives = 3;
     private int gold;
-    private Weapon weapon;
-    private boolean alive;
+    private int keys;
+    private int smokes;
+    private int lures;
+    private int dashes;
+    private int bladeDiscount;
+    private Direction facing = Direction.DOWN;
+    private Weapon weapon = new Weapon("Shadow Blade", 100);
 
-    public Player() {
-        this.levelId = 1;
-        this.x = 0;
-        this.y = 0;
-        this.health = 100;
-        this.lives = 3;
-        this.gold = 0;
-        this.weapon = null;
-        this.alive = true;
-    }
+    public Player() { }
 
-    // Copy constructor for state snapshots
     public Player(Player other) {
-        if (other != null) {
-            this.levelId = other.levelId;
-            this.x = other.x;
-            this.y = other.y;
-            this.health = other.health;
-            this.lives = other.lives;
-            this.gold = other.gold;
-            this.weapon = other.weapon != null ? new Weapon(other.weapon) : null;
-            this.alive = other.alive;
-        }
+        this.x = other.x;
+        this.y = other.y;
+        this.lives = other.lives;
+        this.gold = other.gold;
+        this.keys = other.keys;
+        this.smokes = other.smokes;
+        this.lures = other.lures;
+        this.dashes = other.dashes;
+        this.bladeDiscount = other.bladeDiscount;
+        this.facing = other.facing;
+        this.weapon = new Weapon(other.weapon);
     }
 
-    public int getLevelId() { return levelId; }
-    public void setLevelId(int levelId) { this.levelId = levelId; }
-
+    /** Column on the grid. */
     public int getX() { return x; }
-    public void setX(int x) { this.x = x; }
-
+    /** Row on the grid. */
     public int getY() { return y; }
-    public void setY(int y) { this.y = y; }
-
-    public int getHealth() { return health; }
-    public void setHealth(int health) { this.health = health; }
+    public void moveTo(int row, int col) { this.y = row; this.x = col; }
 
     public int getLives() { return lives; }
-    public void setLives(int lives) { this.lives = lives; }
+    public void setLives(int lives) { this.lives = Math.max(0, lives); }
 
     public int getGold() { return gold; }
-    public void setGold(int gold) { this.gold = gold; }
+    public void setGold(int gold) { this.gold = Math.max(0, gold); }
+
+    public int getKeys() { return keys; }
+    public void setKeys(int keys) { this.keys = Math.max(0, keys); }
+
+    public int getSmokes() { return smokes; }
+    public void setSmokes(int smokes) { this.smokes = Math.max(0, smokes); }
+
+    public int getLures() { return lures; }
+    public void setLures(int lures) { this.lures = Math.max(0, lures); }
+
+    public int getDashes() { return dashes; }
+    public void setDashes(int dashes) { this.dashes = Math.max(0, dashes); }
+
+    /** Integrity saved on every takedown, from the Tempered Blade upgrade. */
+    public int getBladeDiscount() { return bladeDiscount; }
+    public void setBladeDiscount(int bladeDiscount) { this.bladeDiscount = Math.max(0, bladeDiscount); }
+
+    public Direction getFacing() { return facing; }
+    public void setFacing(Direction facing) { this.facing = facing; }
 
     public Weapon getWeapon() { return weapon; }
-    public void setWeapon(Weapon weapon) { this.weapon = weapon; }
-
-    public boolean isAlive() { return alive; }
-    public void setAlive(boolean alive) { this.alive = alive; }
 
     @Override
     public String toString() {
-        return "Player{" +
-                "pos=(" + x + "," + y + ")" +
-                ", health=" + health +
-                ", lives=" + lives +
-                ", gold=" + gold +
-                ", weapon=" + (weapon != null ? weapon.getName() : "None") +
-                ", alive=" + alive +
-                '}';
+        return "Player{pos=(" + x + "," + y + "), lives=" + lives + ", gold=" + gold + ", weapon=" + weapon + '}';
     }
 }

@@ -6,12 +6,16 @@ import entities.Player;
 import entities.Thief;
 import entities.Weapon;
 import enums.CellType;
+import enums.ItemType;
 import enums.Direction;
 import game.ActionResult;
 import game.GameInitializer;
 import game.GameState;
 import game.GameStateManager;
+import game.LevelManager;
+import game.Vision;
 import world.Grid;
+import world.LevelDefinition;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -46,7 +50,7 @@ import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.geom.RoundRectangle2D;
 import java.io.File;
-import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.prefs.Preferences;
 
@@ -65,7 +69,7 @@ public class GameWindow extends JFrame {
     private static final Font BODY = new Font("Segoe UI", Font.PLAIN, 14);
 
     private final JPanel cards = new JPanel(new java.awt.CardLayout());
-    private final Map<CellType, Image> sprites = new EnumMap<>(CellType.class);
+    private final Map<String, Image> sprites = new HashMap<>();
     private final Image backdrop;
     private GameStateManager manager;
     private GamePanel board;
@@ -80,7 +84,7 @@ public class GameWindow extends JFrame {
     private JLabel integrityValue;
     private JLabel availableCount;
     private final Preferences progressStore = Preferences.userNodeForPackage(GameWindow.class);
-    private int unlockedLevels = Math.max(1, Math.min(3, progressStore.getInt("unlockedLevels", 1)));
+    private int unlockedLevels = Math.max(1, Math.min(10, progressStore.getInt("unlockedLevels", 1)));
     private int moveCount;
     private boolean paused;
     private boolean missionPassed;
@@ -107,12 +111,12 @@ public class GameWindow extends JFrame {
     }
 
     private void loadSprites() {
-        sprites.put(CellType.PLAYER, loadImage("ninja.png"));
-        sprites.put(CellType.GUARD, loadImage("prison-guard.png"));
-        sprites.put(CellType.THIEF, loadImage("robber.png"));
-        sprites.put(CellType.GOLD, loadImage("gold-bars.png"));
-        sprites.put(CellType.EXIT, loadImage("exit.png"));
-        sprites.put(CellType.WALL, loadImage("brick-wall.png"));
+        sprites.put("PLAYER", loadImage("ninja.png"));
+        sprites.put("GUARD", loadImage("prison-guard.png"));
+        sprites.put("THIEF", loadImage("robber.png"));
+        sprites.put("GOLD", loadImage("gold-bars.png"));
+        sprites.put("EXIT", loadImage("exit.png"));
+        sprites.put("WALL", loadImage("brick-wall.png"));
     }
 
     private Image loadImage(String name) {
@@ -234,7 +238,7 @@ public class GameWindow extends JFrame {
         description.setForeground(new Color(211, 218, 218));
         JPanel facts = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 8, 0));
         facts.setOpaque(false);
-        facts.add(new FactChip("3 OPERATIONS"));
+        facts.add(new FactChip("10 OPERATIONS"));
         facts.add(new FactChip("TURN BASED"));
         facts.add(new FactChip("STEALTH + HEIST"));
 
@@ -273,17 +277,23 @@ public class GameWindow extends JFrame {
         JPanel heading = new JPanel(new BorderLayout());
         heading.setOpaque(false);
         JLabel title = label("MISSION SELECT", 15, TEXT, true);
-        availableCount = label(String.format("%02d / 03 AVAILABLE", unlockedLevels), 10, GOLD, true);
+        availableCount = label(String.format("%02d / 10 AVAILABLE", unlockedLevels), 10, GOLD, true);
         heading.add(title, BorderLayout.WEST);
         heading.add(availableCount, BorderLayout.EAST);
         panel.add(heading, BorderLayout.NORTH);
 
-        JPanel list = new JPanel(new GridLayout(3, 1, 0, 10));
+        JPanel list = new JPanel(new GridLayout(0, 1, 0, 8));
         list.setOpaque(false);
-        list.add(missionCard(1, "THE OLD QUARTER", "Recover the first ledger page.", "LOW RISK  ·  10 × 10", new Color(68, 142, 125)));
-        list.add(missionCard(2, "THE GILDED WARD", "Cross the inner security ring.", "MEDIUM  ·  15 × 15", new Color(179, 139, 64)));
-        list.add(missionCard(3, "THE GRAND VAULT", "Secure the final gold reserve.", "HIGH RISK  ·  22 × 22", new Color(181, 83, 78)));
-        panel.add(list, BorderLayout.CENTER);
+        for (int id = 1; id <= LevelManager.count(); id++) {
+            LevelDefinition level = LevelManager.get(id);
+            list.add(missionCard(id, level.name.toUpperCase(), level.theme + " DISTRICT", level.guards.size() + " GUARDS  ·  " + level.cols() + " × " + level.rows(), new Color(179, 139, 64)));
+        }
+        javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(list, javax.swing.JScrollPane.VERTICAL_SCROLLBAR_ALWAYS, javax.swing.JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
+        scroll.setBorder(null);
+        scroll.getVerticalScrollBar().setUnitIncrement(20);
+        panel.add(scroll, BorderLayout.CENTER);
         JLabel hint = label("COMPLETE AN OPERATION TO UNLOCK THE NEXT", 9, MUTED, true);
         hint.setHorizontalAlignment(SwingConstants.CENTER);
         panel.add(hint, BorderLayout.SOUTH);
@@ -482,6 +492,11 @@ public class GameWindow extends JFrame {
         bind("RIGHT", "moveRight", () -> move(Direction.RIGHT));
         bind("D", "moveRightD", () -> move(Direction.RIGHT));
         bind("R", "retry", this::restartCurrentLevel);
+        bind("SPACE", "wait", () -> { if (!paused && !missionPassed) report(manager.waitTurn()); });
+        bind("Z", "rewind", () -> { if (!paused && !missionPassed) report(manager.rewind()); });
+        bind("1", "smoke", () -> { if (!paused && !missionPassed) report(manager.dropSmoke()); });
+        bind("2", "lure", () -> { if (!paused && !missionPassed) report(manager.throwLure(manager.getState().getPlayer().getFacing())); });
+        bind("3", "dash", () -> { if (!paused && !missionPassed) report(manager.dash(manager.getState().getPlayer().getFacing())); });
         bind("ESCAPE", "pause", this::togglePause);
         bind("H", "help", () -> showHelpDialog(gameScreen));
     }
@@ -495,22 +510,23 @@ public class GameWindow extends JFrame {
 
     private void move(Direction direction) {
         if (paused || missionPassed || manager == null) return;
-        ActionResult result = manager.movePlayer(direction);
-        String message = result.getMessage();
-        if (!"OUT OF BOUNDS.".equals(message) && !"PATH BLOCKED.".equals(message)) moveCount++;
-        if (message == null || message.trim().isEmpty() || "Proceeding...".equals(message)) {
-            message = "PATROL MOVED  ·  Continue toward the gold.";
+        report(manager.movePlayer(direction));
+    }
+
+    private void report(ActionResult result) {
+        moveCount = manager.getState().getTurn();
+        String message = "PATROL MOVED  ·  Continue toward the gold.";
+        for (game.GameEvent event : result.getEvents()) {
+            if (event.type != game.GameEvent.Type.STEP) message = event.type.name().replace('_', ' ') + (event.value > 0 ? "  " + event.value : "");
         }
-        actionMessage.setText(message.toUpperCase());
-        if (manager.getState().isGameOver()) {
-            if (result.isSuccess() && message.contains("ACCOMPLISHED")) {
-                missionPassed = true;
-                unlockedLevels = Math.min(3, Math.max(unlockedLevels, manager.getState().getCurrentLevelId() + 1));
-                progressStore.putInt("unlockedLevels", unlockedLevels);
-                actionMessage.setText("LEDGER SECURED  ·  Operation complete. Press Esc to return to command.");
-            } else {
-                actionMessage.setText("OPERATION FAILED  ·  Press Esc to return to command.");
-            }
+        actionMessage.setText(message);
+        if (manager.getState().isWon()) {
+            missionPassed = true;
+            unlockedLevels = Math.min(10, Math.max(unlockedLevels, manager.getState().getCurrentLevelId() + 1));
+            progressStore.putInt("unlockedLevels", unlockedLevels);
+            actionMessage.setText("LEDGER SECURED  ·  Operation complete. Press Esc to return to command.");
+        } else if (manager.getState().isGameOver()) {
+            actionMessage.setText("OPERATION FAILED  ·  Press Esc to return to command.");
         }
         refreshHud();
         board.repaint();
@@ -701,9 +717,7 @@ public class GameWindow extends JFrame {
     }
 
     private String levelName(int level) {
-        if (level == 1) return "The Old Quarter";
-        if (level == 2) return "The Gilded Ward";
-        return "The Grand Vault";
+        return LevelManager.get(level).name;
     }
 
     private JLabel label(String text, int size, Color color, boolean bold) {
@@ -787,10 +801,22 @@ public class GameWindow extends JFrame {
                     int size = tile - 4;
                     if (cell.getType() == CellType.WALL) drawWall(g, x, y, size, r, c);
                     else drawFloor(g, x, y, size, r, c);
-                    if (cell.getType() == CellType.GOLD) drawGold(g, x, y, size);
+                    if (cell.getGold() > 0) drawGold(g, x, y, size);
+                    if (cell.getType() == CellType.CRATE) tint(g, x, y, size, new Color(150, 105, 55));
+                    if (cell.getType() == CellType.DOOR) tint(g, x, y, size, new Color(60, 110, 190));
+                    if (cell.getType() == CellType.SHADOW) tint(g, x, y, size, new Color(4, 6, 12));
+                    if (cell.getType() == CellType.TERMINAL) tint(g, x, y, size, new Color(60, 160, 170));
+                    if (cell.getItem() == ItemType.KEYCARD) tint(g, x + size / 4, y + size / 4, size / 2, new Color(90, 170, 255));
+                    if (cell.getItem() == ItemType.LEDGER) tint(g, x + size / 4, y + size / 4, size / 2, Color.WHITE);
+                    if (manager.getState().isLaserActive(r, c)) tint(g, x + size / 3, y, size / 3, RED);
                     if (cell.getType() == CellType.EXIT) drawExit(g, x, y, size);
                 }
             }
+        }
+
+        private void tint(Graphics2D g, int x, int y, int size, Color color) {
+            g.setColor(color);
+            g.fillRoundRect(x, y, size, size, 5, 5);
         }
 
         private void drawFloor(Graphics2D g, int x, int y, int size, int row, int col) {
@@ -828,7 +854,7 @@ public class GameWindow extends JFrame {
             int by = y + (size - d) / 2;
             g.setColor(new Color(249, 195, 76, 45));
             g.fillOval(bx - 3, by - 3, d + 6, d + 6);
-            Image icon = sprites.get(CellType.GOLD);
+            Image icon = sprites.get("GOLD");
             if (icon != null && size >= 24) g.drawImage(icon, bx, by, d, d, this);
             else {
                 g.setPaint(new GradientPaint(bx, by, new Color(255, 229, 137), bx, by + d, new Color(188, 119, 31)));
@@ -851,7 +877,7 @@ public class GameWindow extends JFrame {
             g.drawOval(bx, by, d, d);
             g.setColor(new Color(81, 220, 178, 55));
             g.fillOval(bx + 3, by + 3, d - 6, d - 6);
-            Image icon = sprites.get(CellType.EXIT);
+            Image icon = sprites.get("EXIT");
             if (icon != null && size >= 26) g.drawImage(icon, bx + 3, by + 3, d - 6, d - 6, this);
             else {
                 g.setColor(new Color(194, 255, 233));
@@ -860,40 +886,24 @@ public class GameWindow extends JFrame {
         }
 
         private void drawSight(Graphics2D g, int left, int top, int tile) {
-            Grid grid = manager.getState().getGrid();
-            for (Guard guard : manager.getState().getGuards()) {
-                if (guard.isAlive()) drawVision(g, grid, left, top, tile, guard.getRow(), guard.getCol(), guard.getVisionRange(), guard.getDirection(), new Color(224, 75, 72, 63));
-            }
-            for (Thief thief : manager.getState().getThieves()) {
-                if (thief.isAlive()) drawVision(g, grid, left, top, tile, thief.getRow(), thief.getCol(), thief.getVisionRange(), thief.getDirection(), new Color(238, 181, 66, 65));
-            }
-        }
-
-        private void drawVision(Graphics2D g, Grid grid, int left, int top, int tile, int row, int col, int range, Direction direction, Color color) {
-            int dy = direction == Direction.UP ? -1 : direction == Direction.DOWN ? 1 : 0;
-            int dx = direction == Direction.LEFT ? -1 : direction == Direction.RIGHT ? 1 : 0;
-            for (int step = 1; step <= range; step++) {
-                int r = row + dy * step;
-                int c = col + dx * step;
-                if (!grid.isInside(r, c) || grid.getCell(r, c).getType() == CellType.WALL) break;
-                int x = left + c * tile + 2;
-                int y = top + r * tile + 2;
-                g.setColor(color);
-                g.fillRoundRect(x, y, tile - 4, tile - 4, 5, 5);
-                g.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 68));
-                g.drawRoundRect(x, y, tile - 4, tile - 4, 5, 5);
+            int[][] threat = Vision.threatMap(manager.getState());
+            Color[] colors = {null, new Color(170, 90, 230, 80), new Color(238, 181, 66, 80), new Color(224, 75, 72, 95)};
+            for (int r = 0; r < threat.length; r++) {
+                for (int c = 0; c < threat[r].length; c++) {
+                    if (threat[r][c] > 0) tint(g, left + c * tile + 2, top + r * tile + 2, tile - 4, colors[threat[r][c]]);
+                }
             }
         }
 
         private void drawActors(Graphics2D g, int left, int top, int tile) {
             GameState state = manager.getState();
-            for (Guard guard : state.getGuards()) if (guard.isAlive()) drawActor(g, CellType.GUARD, guard.getCol(), guard.getRow(), left, top, tile, RED);
-            for (Thief thief : state.getThieves()) if (thief.isAlive()) drawActor(g, CellType.THIEF, thief.getCol(), thief.getRow(), left, top, tile, GOLD);
+            for (Guard guard : state.getGuards()) if (guard.isAlive()) drawActor(g, "GUARD", guard.getCol(), guard.getRow(), left, top, tile, RED);
+            for (Thief thief : state.getThieves()) if (thief.isAlive()) drawActor(g, "THIEF", thief.getCol(), thief.getRow(), left, top, tile, GOLD);
             Player player = state.getPlayer();
-            drawActor(g, CellType.PLAYER, player.getX(), player.getY(), left, top, tile, TEAL);
+            drawActor(g, "PLAYER", player.getX(), player.getY(), left, top, tile, TEAL);
         }
 
-        private void drawActor(Graphics2D g, CellType type, int col, int row, int left, int top, int tile, Color accent) {
+        private void drawActor(Graphics2D g, String type, int col, int row, int left, int top, int tile, Color accent) {
             int x = left + col * tile + 2;
             int y = top + row * tile + 2;
             int size = tile - 4;
@@ -910,12 +920,12 @@ public class GameWindow extends JFrame {
             else drawActorGlyph(g, type, x, y, size, accent);
         }
 
-        private void drawActorGlyph(Graphics2D g, CellType type, int x, int y, int size, Color accent) {
+        private void drawActorGlyph(Graphics2D g, String type, int x, int y, int size, Color accent) {
             g.setColor(new Color(18, 22, 26));
             g.fillOval(x + size / 3, y + size / 8, size / 3, size / 3);
             g.setColor(accent);
             g.fillRoundRect(x + size / 4, y + size / 2, size / 2, size / 3, 6, 6);
-            if (type == CellType.PLAYER) {
+            if ("PLAYER".equals(type)) {
                 g.setColor(GOLD_BRIGHT);
                 g.drawLine(x + size / 2, y + size / 2, x + size * 3 / 4, y + size / 3);
             }

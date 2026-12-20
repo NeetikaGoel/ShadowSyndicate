@@ -2,49 +2,47 @@ package util;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import game.GameState;
+import com.google.gson.JsonParseException;
 import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 
-public class JsonUtils {
+/** Reads and writes game data as JSON. */
+public final class JsonUtils {
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
-    private static final Gson gson = new GsonBuilder()
-            .setPrettyPrinting()
-            .create();
+    private JsonUtils() { }
 
-    public static void save(GameState state, String filepath) {
-        if (state == null || filepath == null) return;
+    public static String toJson(Object value) { return GSON.toJson(value); }
 
+    /** Writes to a temporary file first, so a crash cannot leave a half-written save. */
+    public static boolean save(Object value, File file) {
+        File temporary = new File(file.getPath() + ".tmp");
         try {
-            // BACKEND TIP: Ensure the directory exists before writing
-            File file = new File(filepath);
-            File parentDir = file.getParentFile();
-            if (parentDir != null && !parentDir.exists()) {
-                parentDir.mkdirs();
+            File folder = file.getAbsoluteFile().getParentFile();
+            if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("Cannot create " + folder);
+            try (Writer writer = Files.newBufferedWriter(temporary.toPath(), StandardCharsets.UTF_8)) {
+                GSON.toJson(value, writer);
             }
-
-            try (FileWriter writer = new FileWriter(file)) {
-                gson.toJson(state, writer);
-                System.out.println("Game saved successfully to: " + filepath);
-            }
-        } catch (IOException e) {
-            System.err.println("Critical Save Error: " + e.getMessage());
+            Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            return true;
+        } catch (IOException problem) {
+            System.err.println("Could not save " + file + ": " + problem.getMessage());
+            return false;
         }
     }
 
-    public static GameState load(String filepath) {
-        File file = new File(filepath);
-        if (!file.exists()) {
-            System.err.println("Save file not found at: " + filepath);
-            return null;
-        }
-
-        try (FileReader reader = new FileReader(file)) {
-            return gson.fromJson(reader, GameState.class);
-        } catch (IOException e) {
-            System.err.println("Critical Load Error: " + e.getMessage());
+    /** Returns null when the file is missing or unreadable. */
+    public static <T> T load(File file, Class<T> type) {
+        if (!file.isFile()) return null;
+        try (Reader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
+            return GSON.fromJson(reader, type);
+        } catch (IOException | JsonParseException problem) {
+            System.err.println("Could not load " + file + ": " + problem.getMessage());
             return null;
         }
     }

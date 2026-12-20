@@ -1,118 +1,83 @@
 package game;
 
-import entities.*;
-import world.*;
-import enums.*;
-import java.util.*;
+import entities.Cell;
+import entities.Guard;
+import entities.Laser;
+import entities.Player;
+import entities.SecurityCamera;
+import entities.Thief;
+import enums.CellType;
+import enums.ItemType;
+import world.Grid;
+import world.LevelDefinition;
 
-public class GameInitializer {
+/** Builds a fresh GameState from a level definition and the player's purchased upgrades. */
+public final class GameInitializer {
+    private GameInitializer() { }
 
-    public static GameState initializeGame(int levelId) {
-        Random deterministicRand = new Random(42042L + levelId * 971L);
+    public static GameState initializeGame(int levelId) { return initializeGame(levelId, new PlayerProfile()); }
+
+    public static GameState initializeGame(int levelId, PlayerProfile profile) {
+        LevelDefinition level = LevelManager.get(levelId);
         GameState state = new GameState();
-
-        int size = GameConfig.GRID_SIZE_L1;
-        if (levelId == 2) size = GameConfig.GRID_SIZE_L2;
-        else if (levelId == 3) size = GameConfig.GRID_SIZE_L3;
-
-        Level level = LevelManager.createLevel(levelId, size); 
-        Grid grid = level.getGrid();
-        state.setLevel(level);
-        state.setGrid(grid);
         state.setCurrentLevelId(levelId);
+        Grid grid = new Grid(level.rows(), level.cols());
+        state.setGrid(grid);
+        int gold = 0;
+        for (int r = 0; r < grid.getRows(); r++) {
+            for (int c = 0; c < grid.getCols(); c++) {
+                read(level.map[r].charAt(c), grid.getCell(r, c), state);
+                gold += grid.getCell(r, c).getGold();
+            }
+        }
+        state.setInitialLevelGold(gold);
 
-        Player player = new Player();
-        player.setX(GameConfig.PLAYER_START_X);
-        player.setY(GameConfig.PLAYER_START_Y);
-        player.setHealth(100);
-        player.setLives(3);
+        for (Guard guard : level.guards) state.getGuards().add(new Guard(guard));
+        for (Thief rival : level.rivals) state.getThieves().add(new Thief(rival));
+        for (SecurityCamera camera : level.cameras) state.getCameras().add(new SecurityCamera(camera));
+        for (Laser laser : level.lasers) state.getLasers().add(new Laser(laser));
 
-        player.setWeapon(new Weapon("Shadow Blade", 100));
-        state.setPlayer(player);
-
-        state.setGuards(level.getGuards());
-        state.setThieves(level.getThieves());
-
-        setupExit(state, grid, deterministicRand);
-
-        int totalGoldInLevel = setupGold(state, deterministicRand);
-        state.setInitialLevelGold(totalGoldInLevel);
-        state.setGoldRemaining(totalGoldInLevel);
-
+        Player player = state.getPlayer();
+        player.moveTo(state.getStartRow(), state.getStartCol());
+        player.setLives(GameConfig.BASE_LIVES + profile.upgradeLevel(Upgrade.SPARE_HEART));
+        player.setSmokes(level.smokes + profile.upgradeLevel(Upgrade.SMOKE_POUCH));
+        player.setLures(level.lures + profile.upgradeLevel(Upgrade.LURE_PURSE));
+        player.setDashes(level.dashes + profile.upgradeLevel(Upgrade.DASH_BOOTS));
+        player.setBladeDiscount(10 * profile.upgradeLevel(Upgrade.TEMPERED_BLADE));
+        state.setRewindsLeft(GameConfig.BASE_REWINDS + profile.upgradeLevel(Upgrade.HOURGLASS));
         return state;
     }
 
-    private static void setupExit(GameState state, Grid grid, Random rand) {
-        boolean exitExists = false;
-        for (int r = 0; r < grid.getRows(); r++) {
-            for (int c = 0; c < grid.getCols(); c++) {
-                if (grid.getCell(r, c).getType() == CellType.EXIT) {
-                    state.setExitRow(r);
-                    state.setExitCol(c);
-                    exitExists = true;
-                }
-            }
+    private static void read(char symbol, Cell cell, GameState state) {
+        switch (symbol) {
+            case '#': cell.setType(CellType.WALL); break;
+            case 'X': cell.setType(CellType.CRATE); break;
+            case 'D': cell.setType(CellType.DOOR); break;
+            case '~': cell.setType(CellType.SHADOW); break;
+            case 'T': cell.setType(CellType.TERMINAL); break;
+            case 'S':
+                cell.setType(CellType.START);
+                state.setStart(cell.getRow(), cell.getCol());
+                break;
+            case 'E':
+                cell.setType(CellType.EXIT);
+                state.setExit(cell.getRow(), cell.getCol());
+                break;
+            case '$':
+                cell.setItem(ItemType.GOLD);
+                cell.setGold(GameConfig.GOLD_PILE);
+                break;
+            case 'G':
+                cell.setItem(ItemType.IDOL);
+                cell.setGold(GameConfig.IDOL_VALUE);
+                break;
+            case 'L': cell.setItem(ItemType.LEDGER); break;
+            case 'K': cell.setItem(ItemType.KEYCARD); break;
+            case 's': cell.setItem(ItemType.SMOKE); break;
+            case 'c': cell.setItem(ItemType.LURE); break;
+            case 'w': cell.setItem(ItemType.WHETSTONE); break;
+            case '.': break;
+            default: throw new IllegalArgumentException("Unknown map symbol '" + symbol + "'");
         }
-
-        if (!exitExists) {
-            int exitRow, exitCol;
-            do {
-                exitRow = (int)(grid.getRows() * 0.7) + rand.nextInt((int)(grid.getRows() * 0.2));
-                exitCol = (int)(grid.getCols() * 0.7) + rand.nextInt((int)(grid.getCols() * 0.2));
-            } while (!grid.isInside(exitRow, exitCol) || grid.getCell(exitRow, exitCol).getType() == CellType.WALL);
-            
-            grid.setCellType(exitRow, exitCol, CellType.EXIT);
-            state.setExitRow(exitRow);
-            state.setExitCol(exitCol);
-        }
-    }
-
-    private static int setupGold(GameState state, Random rand) {
-        int total = 0;
-        Grid grid = state.getGrid();
-
-       
-        for (Thief t : state.getThieves()) {
-            total += t.getGold();
-        }
-        
-        for (int r = 0; r < grid.getRows(); r++) {
-            for (int c = 0; c < grid.getCols(); c++) {
-                if (grid.getCell(r, c).getType() == CellType.GOLD) {
-                    total += grid.getCell(r, c).getGold();
-                }
-            }
-        }
-        
-        int goldNodes = Math.max(8, (grid.getRows() * grid.getCols()) / 12);
-        List<Cell> candidates = new ArrayList<>();
-        for (int r = 0; r < grid.getRows(); r++) {
-            for (int c = 0; c < grid.getCols(); c++) {
-                if (grid.getCell(r, c).getType() != CellType.EMPTY) continue;
-                if (r == state.getPlayer().getY() && c == state.getPlayer().getX()) continue;
-                if (r == state.getExitRow() && c == state.getExitCol()) continue;
-                if (isOccupiedByEnemy(state, r, c)) continue;
-                candidates.add(grid.getCell(r, c));
-            }
-        }
-        Collections.shuffle(candidates, rand);
-        int placed = Math.min(goldNodes, candidates.size());
-        for (int i = 0; i < placed; i++) {
-            Cell cell = candidates.get(i);
-            grid.setCellType(cell.getRow(), cell.getCol(), CellType.GOLD);
-            cell.setGold(25);
-            total += 25;
-        }
-        return total;
-    }
-
-    private static boolean isOccupiedByEnemy(GameState state, int row, int col) {
-        for (Guard guard : state.getGuards()) {
-            if (guard.isAlive() && (guard.getRow() == row && guard.getCol() == col || guard.isOnPatrolLane(row, col))) return true;
-        }
-        for (Thief thief : state.getThieves()) {
-            if (thief.isAlive() && thief.getRow() == row && thief.getCol() == col) return true;
-        }
-        return false;
     }
 }
