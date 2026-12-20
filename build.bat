@@ -100,6 +100,6 @@ echo   uitest   Compile and play through the real window automatically
 echo   jar      Create dist\ShadowSyndicate.jar
 echo   exe      Create a Windows app folder that runs without Java installed
 echo.
-echo In PowerShell and the VS Code terminal, write .\build.bat
+echo Type it as .\build.bat in PowerShell, Command Prompt and the VS Code terminal.
 if /i "%TASK%"=="help" exit /b 0
 exit /b 1

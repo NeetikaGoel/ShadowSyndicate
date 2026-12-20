@@ -16,21 +16,13 @@ You need JDK 11 or later, with `java` and `javac` on your `PATH`. Nothing else h
 
 ### From a terminal on Windows
 
-Open a terminal in the project folder.
-
-**PowerShell, including the VS Code terminal:**
+Open a terminal in the project folder and type:
 
 ```powershell
 .\build.bat
 ```
 
-**Command Prompt:**
-
-```cmd
-build.bat
-```
-
-This compiles the game and starts it. The `.\` matters in PowerShell, which does not run programs from the current folder without it.
+This compiles the game and starts it. The command is the same in PowerShell, Command Prompt and the VS Code terminal. Keep the `.\` at the front, because PowerShell does not run files from the current folder without it.
 
 ### From VS Code
 
@@ -43,7 +35,7 @@ Double-clicking `build.bat` does work in Windows File Explorer.
 
 ### Other tasks
 
-| Command (PowerShell) | What it does |
+| Command | What it does |
 | --- | --- |
 | `.\build.bat` | Compile and play |
 | `.\build.bat demo` | Play with all ten heists open, using a separate save |
