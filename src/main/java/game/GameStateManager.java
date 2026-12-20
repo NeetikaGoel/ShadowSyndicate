@@ -10,6 +10,7 @@ import entities.Thief;
 import enums.CellType;
 import enums.Direction;
 import enums.GuardMode;
+import enums.GuardType;
 import enums.ItemType;
 import game.GameEvent.Type;
 import world.Grid;
@@ -85,6 +86,7 @@ public class GameStateManager {
         if (!canDash(direction)) return refuse(Type.BLOCKED, midR, midC);
         remember();
         player.setDashes(player.getDashes() - 1);
+        state.addGadget();
         emit(Type.DASH, r, c, 0);
         robRival(midR, midC);
         collect(midR, midC);
@@ -126,14 +128,21 @@ public class GameStateManager {
         if (landing == null) return refuse(Type.BLOCKED, player.getY() + direction.dr, player.getX() + direction.dc);
         remember();
         player.setLures(player.getLures() - 1);
+        state.addGadget();
         emit(Type.LURE, landing[0], landing[1], 0);
         int[][] heard = Pathfinder.distances(state.getGrid(), landing[0], landing[1], null);
-        for (Guard guard : state.getGuards()) {
+        for (int i = 0; i < state.getGuards().size(); i++) {
+            Guard guard = state.getGuards().get(i);
             int distance = heard[guard.getRow()][guard.getCol()];
             if (!guard.isAlive() || guard.getMode() == GuardMode.CHASE) continue;
             if (distance < 0 || distance > GameConfig.LURE_HEARING_RANGE) continue;
+            if (guard.isFooled()) {
+                emit(Type.SAW_THROUGH, guard.getRow(), guard.getCol(), i);
+                continue;
+            }
+            guard.setFooled(guard.getType() == GuardType.CAPTAIN);
             guard.investigate(landing[0], landing[1]);
-            emit(Type.HEARD, guard.getRow(), guard.getCol(), 0);
+            emit(Type.HEARD, guard.getRow(), guard.getCol(), i);
         }
         return endTurn();
     }
@@ -144,6 +153,7 @@ public class GameStateManager {
         if (player.getSmokes() == 0) return refuse(Type.NOTHING_LEFT, player.getY(), player.getX());
         remember();
         player.setSmokes(player.getSmokes() - 1);
+        state.addGadget();
         state.getSmoke().add(new SmokeCloud(player.getY(), player.getX(), GameConfig.SMOKE_TURNS));
         emit(Type.SMOKE, player.getY(), player.getX(), 0);
         return endTurn();
@@ -154,8 +164,10 @@ public class GameStateManager {
         events = new ArrayList<>();
         if (!canRewind()) return refuse(Type.NOTHING_LEFT, state.getPlayer().getY(), state.getPlayer().getX());
         int left = state.getRewindsLeft() - 1;
+        int used = state.getRewindsUsed() + 1;
         state = history.pop();
         state.setRewindsLeft(left);
+        state.setRewindsUsed(used);
         emit(Type.REWIND, state.getPlayer().getY(), state.getPlayer().getX(), left);
         return new ActionResult(true, events);
     }
@@ -213,6 +225,7 @@ public class GameStateManager {
         state.setAlarmTurns(state.getAlarmTurns() - 1);
         for (Guard guard : state.getGuards()) if (guard.isAlive()) moveGuard(guard);
         discoverBodies();
+        noticeThefts();
         if (state.getTurn() % 2 == 0) {
             for (Thief thief : state.getThieves()) if (thief.isAlive()) moveRival(thief);
         }
@@ -231,6 +244,7 @@ public class GameStateManager {
                 player.setGold(player.getGold() + cell.getGold());
                 emit(cell.getItem() == ItemType.GOLD ? Type.GOLD : Type.IDOL, r, c, cell.getGold());
                 cell.setGold(0);
+                cell.setRobbed(true);
                 break;
             case LEDGER:
                 state.setLedgerFound(true);
@@ -288,6 +302,7 @@ public class GameStateManager {
         player.getWeapon().setEffectiveness(player.getWeapon().getEffectiveness() - cost);
         guard.setAlive(false);
         state.addTakedown();
+        if (guard.getType() == GuardType.CAPTAIN) state.addCaptainDown();
         emit(Type.TAKEDOWN, guard.getRow(), guard.getCol(), cost);
     }
 
@@ -302,6 +317,7 @@ public class GameStateManager {
         boolean hadQuota = state.isExitUnlocked();
         player.setGold(player.getGold() + thief.getGold());
         emit(Type.RIVAL_ROBBED, r, c, thief.getGold());
+        state.addRivalLoot(thief.getGold());
         thief.setGold(0);
         thief.setAlive(false);
         announceQuota(hadQuota);
@@ -320,7 +336,7 @@ public class GameStateManager {
                 break;
             case CHASE:
                 if (walkToTarget(guard)) guard.setDirection(towardTarget(guard));
-                else guard.search(GameConfig.SEARCH_TURNS);
+                else if (!followTrail(guard)) guard.search(GameConfig.SEARCH_TURNS);
                 break;
             case INVESTIGATE:
                 if (!walkToTarget(guard)) guard.search(GameConfig.SEARCH_TURNS);
@@ -335,6 +351,28 @@ public class GameStateManager {
             default:
                 break;
         }
+    }
+
+    /** At the last sighting with nobody there: carry on the way the player was heading. */
+    private boolean followTrail(Guard guard) {
+        if (guard.getTrail() == null) return false;
+        int[] ahead = ahead(guard.getRow(), guard.getCol(), guard.getTrail());
+        guard.setTrail(null);
+        if (ahead == null) return false;
+        guard.investigate(ahead[0], ahead[1]);
+        emit(Type.FOLLOWING, guard.getRow(), guard.getCol(), state.getGuards().indexOf(guard));
+        return walkToTarget(guard);
+    }
+
+    /** The furthest open tile in a direction, up to TRAIL_TILES away, or null when the way is blocked. */
+    private int[] ahead(int r, int c, Direction d) {
+        int steps = 0;
+        while (steps < GameConfig.TRAIL_TILES && state.getGrid().isWalkable(r + d.dr, c + d.dc)) {
+            r += d.dr;
+            c += d.dc;
+            steps++;
+        }
+        return steps == 0 ? null : new int[]{r, c};
     }
 
     private Direction towardTarget(Guard g) {
@@ -357,14 +395,53 @@ public class GameStateManager {
                 if (Vision.depthSeen(state, guard, body.getRow(), body.getCol()) == 0) continue;
                 body.setBodyFound(true);
                 guard.investigate(body.getRow(), body.getCol());
-                emit(Type.BODY_FOUND, guard.getRow(), guard.getCol(), 0);
+                emit(Type.BODY_FOUND, guard.getRow(), guard.getCol(), state.getGuards().indexOf(guard));
             }
         }
     }
 
-    /** Rivals move every other turn toward the nearest loose pile of gold. They ignore idols and doors. */
+    /** Captains know where the gold should be. Each empty spot is noticed once. */
+    private void noticeThefts() {
+        for (Guard guard : state.getGuards()) {
+            if (!guard.isAlive() || guard.getType() != GuardType.CAPTAIN || guard.getMode() != GuardMode.PATROL) continue;
+            for (Vision.Tile tile : Vision.of(state, guard)) {
+                Cell cell = state.getGrid().getCell(tile.row, tile.col);
+                if (!cell.isRobbed()) continue;
+                cell.setRobbed(false);
+                if (guard.getMode() != GuardMode.PATROL) continue;
+                guard.investigate(tile.row, tile.col);
+                emit(Type.GOLD_MISSED, guard.getRow(), guard.getCol(), state.getGuards().indexOf(guard));
+            }
+        }
+    }
+
+    /** The step that gets a rival furthest from the player, or null when cornered. */
+    private Direction flee(Thief thief, int[][] fromPlayer) {
+        Direction best = null;
+        int furthest = fromPlayer[thief.getRow()][thief.getCol()];
+        for (Direction d : Direction.values()) {
+            int r = thief.getRow() + d.dr;
+            int c = thief.getCol() + d.dc;
+            if (!state.getGrid().isWalkable(r, c) || fromPlayer[r][c] <= furthest) continue;
+            furthest = fromPlayer[r][c];
+            best = d;
+        }
+        return best;
+    }
+
+    /**
+     * Rivals move every other turn toward the nearest loose pile of gold. They ignore idols and doors, and run when
+     * they carry loot and the player comes close.
+     */
     private void moveRival(Thief thief) {
         Grid grid = state.getGrid();
+        int[][] fromPlayer = Pathfinder.distances(grid, state.getPlayer().getY(), state.getPlayer().getX(), null);
+        int gap = fromPlayer[thief.getRow()][thief.getCol()];
+        if (thief.getGold() > 0 && gap >= 0 && gap <= GameConfig.RIVAL_FLEE_RANGE) {
+            Direction away = flee(thief, fromPlayer);
+            if (away != null && state.guardAt(thief.getRow() + away.dr, thief.getCol() + away.dc) == null) thief.step(away);
+            return;
+        }
         int[][] dist = Pathfinder.distances(grid, thief.getRow(), thief.getCol(), null);
         int bestR = -1;
         int bestC = -1;
@@ -393,6 +470,7 @@ public class GameStateManager {
             emit(Type.RIVAL_STOLE, thief.getRow(), thief.getCol(), cell.getGold());
             cell.setGold(0);
             cell.setItem(ItemType.NONE);
+            cell.setRobbed(true);
         }
     }
 
@@ -427,16 +505,38 @@ public class GameStateManager {
     private void spot(Guard guard, int pr, int pc, boolean beforeEnemyMove) {
         if (guard.getMode() != GuardMode.CHASE) {
             state.addSpotted();
-            emit(Type.SPOTTED, guard.getRow(), guard.getCol(), 0);
+            emit(Type.SPOTTED, guard.getRow(), guard.getCol(), state.getGuards().indexOf(guard));
             // A moment of surprise: the guard loses the rest of this turn.
             guard.setStunned(beforeEnemyMove);
+            List<Guard> called = new ArrayList<>();
             for (Guard other : state.getGuards()) {
                 int distance = Math.abs(other.getRow() - guard.getRow()) + Math.abs(other.getCol() - guard.getCol());
                 if (other != guard && other.isAlive() && other.getMode() != GuardMode.CHASE
-                        && distance <= GameConfig.SHOUT_RANGE) other.investigate(pr, pc);
+                        && distance <= GameConfig.SHOUT_RANGE) called.add(other);
             }
+            respond(called, pr, pc, true);
         }
         guard.chase(pr, pc);
+        guard.setTrail(state.getPlayer().getFacing());
+    }
+
+    /**
+     * Guards split up instead of following each other. One goes to the player's position. The next covers the exit
+     * if it is open, or the tiles the player was heading for.
+     */
+    private void respond(List<Guard> guards, int pr, int pc, boolean announce) {
+        for (int i = 0; i < guards.size(); i++) {
+            Guard guard = guards.get(i);
+            int[] cutOff = ahead(pr, pc, state.getPlayer().getFacing());
+            if (i % 2 == 0) {
+                guard.investigate(pr, pc);
+            } else if (state.isExitUnlocked()) {
+                guard.investigate(state.getExitRow(), state.getExitCol());
+                if (announce) emit(Type.COVERING_EXIT, guard.getRow(), guard.getCol(), state.getGuards().indexOf(guard));
+            } else {
+                guard.investigate(cutOff == null ? pr : cutOff[0], cutOff == null ? pc : cutOff[1]);
+            }
+        }
     }
 
     private void checkLasers() {
@@ -447,7 +547,8 @@ public class GameStateManager {
 
     /** Sends the nearest guards to the player's position. A running alarm only updates that position. */
     private void raiseAlarm(Type cause, int sourceR, int sourceC) {
-        if (state.getAlarmTurns() == 0) {
+        boolean fresh = state.getAlarmTurns() == 0;
+        if (fresh) {
             state.addSpotted();
             emit(cause, sourceR, sourceC, 0);
         }
@@ -463,7 +564,7 @@ public class GameStateManager {
         }
         responders.sort((a, b) -> Integer.compare(dist[a.getRow()][a.getCol()], dist[b.getRow()][b.getCol()]));
         int count = Math.min(GameConfig.ALARM_RESPONDERS, responders.size());
-        for (int i = 0; i < count; i++) responders.get(i).investigate(pr, pc);
+        respond(responders.subList(0, count), pr, pc, fresh);
     }
 
     private void catchPlayer(Guard guard) {

@@ -5,6 +5,7 @@ import static enums.Direction.LEFT;
 import static enums.Direction.RIGHT;
 import static enums.Direction.UP;
 
+import enums.Feature;
 import world.LevelDefinition;
 import world.LevelDefinition.Theme;
 
@@ -23,12 +24,12 @@ public final class LevelManager {
             "#################")
             .patrol(1, 10, 1, 15, 6, 15)
             .par(55)
-            .story("The Regent melted the city's savings and hid the proof in a ledger torn into ten pages. "
-                    + "Page one is in the Old Quarter. One bored watchman. Nice and easy.",
-                "Move with the arrow keys or W A S D. The world only moves when you do.",
-                "Collect 80% of the gold to open the exit. The torn ledger page is worth a star.",
-                "Red tiles: caught at once. Amber tiles: spotted, and the guard gives chase.",
-                "Walk into a guard from behind or the side to take them down. It wears your blade."),
+            .debut(Feature.WATCHMAN, Feature.TAKEDOWN)
+            .stakes(1, Dare.EVERY_COIN)
+            .story("The Regent melted the city's savings and hid the proof in a ledger torn into ten pages. Page one is "
+                    + "in the Old Quarter. One bored watchman. Nice and easy.",
+                "Arrow keys or W A S D to move. The world only moves when you do.",
+                "Take 80% of the gold to open the exit. The ledger page is worth a star."),
 
         new LevelDefinition(2, "Lantern Row", Theme.STREET,
             "####################",
@@ -44,11 +45,12 @@ public final class LevelManager {
             .patrol(8, 6, 8, 13)
             .patrol(1, 15, 8, 15)
             .par(80)
-            .story("Two watchmen share this street and neither trusts the other. Learn their rhythm, then slip between them.",
-                "Dark alcoves hide you. A guard must stand right beside one to see you in it.",
+            .debut(Feature.SHADOW, Feature.REWIND)
+            .stakes(1, Dare.NO_REWIND)
+            .story("Two watchmen share this street and neither trusts the other. Learn their rhythm, then slip between "
+                    + "them.",
                 "Press Space to wait a turn and let a patrol pass.",
-                "Hold Tab to see where every cone will be next turn.",
-                "Made a mistake? Press Z to rewind one turn. You have three rewinds per heist."),
+                "Hold Tab to see where every light will fall next turn."),
 
         new LevelDefinition(3, "Customs House", Theme.FOUNDRY,
             "#####################",
@@ -66,9 +68,11 @@ public final class LevelManager {
             .patrol(7, 15, 7, 18, 9, 18)
             .loadout(0, 2, 0)
             .par(125)
-            .story("The page sits in a locked customs cage. Somebody on the dock dropped a keycard. Somebody always does.",
-                "Press 2, then a direction, to throw a lure coin. Guards who hear it go and look.",
-                "Keycards open any locked door. Opening a door takes a turn.",
+            .debut(Feature.LURE, Feature.KEYCARD)
+            .stakes(2, Dare.EMPTY_HANDS)
+            .story("The page sits in a locked customs cage. Somebody on the dock dropped a keycard. Somebody always "
+                    + "does.",
+                "Press 2, then a direction, to throw the coin.",
                 "Crates block movement and sight. Use them."),
 
         new LevelDefinition(4, "The Gilded Ward", Theme.MANSION,
@@ -89,9 +93,11 @@ public final class LevelManager {
             .sentry(3, 18, 3, LEFT, RIGHT)
             .loadout(1, 1, 0)
             .par(85)
+            .debut(Feature.SMOKE, Feature.SENTRY)
+            .stakes(2, Dare.EVERY_COIN)
             .story("Old money, thick curtains, and a sentry who never leaves the hall. The curtains are on our side.",
-                "Press 1 to drop smoke. Nobody sees into it, out of it or through it.",
-                "Sentries stay put but turn on a steady rhythm. Count it."),
+                "Press 1 to drop smoke on yourself and the four tiles around you.",
+                "Guards who are searching look deeper into the curtains than calm ones."),
 
         new LevelDefinition(5, "The Night Market", Theme.STREET,
             "#######################",
@@ -112,8 +118,10 @@ public final class LevelManager {
             .rival(6, 14)
             .loadout(1, 1, 0)
             .par(115)
+            .debut(Feature.RIVAL)
+            .stakes(2, Dare.PICKPOCKET)
             .story("Bad news: the Magpie got here first. Good news: they carry everything they steal, and they are slow.",
-                "Rivals grab gold every other turn. Bump into one to take all of it back.",
+                "The Magpie moves every other turn, and runs when you get close. Corner them.",
                 "Robbing a rival does not wear your blade."),
 
         new LevelDefinition(6, "Meridian Museum", Theme.MUSEUM,
@@ -138,10 +146,11 @@ public final class LevelManager {
             .pulse(9, 19, 1, false, 2, 3, 0, 0)
             .loadout(1, 1, 1)
             .par(150)
+            .debut(Feature.LASER, Feature.DASH)
+            .stakes(3, Dare.EMPTY_HANDS)
             .story("The page is on display behind glass and tripwires. There is a security terminal in the archive room.",
-                "Lasers raise the alarm. Some pulse: cross while they are dark.",
-                "Step on a terminal to shut down the linked lasers and cameras.",
-                "Press 3, then a direction, to dash two tiles. Beams and eyes miss the middle one."),
+                "Press 3, then a direction, to dash.",
+                "Step on the terminal to cut the power to the wired beams."),
 
         new LevelDefinition(7, "The Observatory", Theme.MUSEUM,
             "#######################",
@@ -160,14 +169,18 @@ public final class LevelManager {
             .patrol(9, 4, 9, 13)
             .circuit(1, 15, 1, 21, 6, 21, 6, 15)
             .patrol(1, 6, 1, 13)
+            .rival(5, 12)
             .camera(3, 12, 4, 3, 1, LEFT, RIGHT)
             .camera(9, 18, 4, 4, 1, LEFT, RIGHT)
             .camera(12, 10, 4, 4, 1, UP, UP, LEFT)
             .loadout(1, 1, 1)
-            .par(100)
-            .story("They bolted cameras next to the telescopes. A camera cannot grab you, but it can ruin your evening.",
-                "Cameras sweep on a timer. If one sees you, the two nearest guards come running.",
-                "The terminal in the west wing shuts every camera down."),
+            .par(85)
+            .debut(Feature.CAMERA, Feature.TERMINAL)
+            .stakes(3, Dare.EVERY_COIN)
+            .story("They bolted cameras next to the telescopes. The Magpie came for the view, and for everything that "
+                    + "shines in it.",
+                "The terminal in the west wing blinds every camera.",
+                "When an alarm rings, guards split up. Once the exit is open, one of them will cover it."),
 
         new LevelDefinition(8, "The Foundry", Theme.FOUNDRY,
             "########################",
@@ -192,8 +205,11 @@ public final class LevelManager {
             .laser(11, 21, 1, false, 1)
             .loadout(1, 1, 1)
             .par(150)
-            .story("This is where the gold was melted. Captains run the floor: sharper eyes, thicker armor.",
-                "Captains see five tiles and cost twice as much blade to take down.",
+            .debut(Feature.CAPTAIN, Feature.MEMORY)
+            .stakes(4, Dare.DEMOTION)
+            .story("This is where the gold was melted. Captains run the floor: sharper eyes, thicker armor, longer "
+                    + "memories.",
+                "A captain costs twice as much blade to take down.",
                 "A whetstone restores half of your blade. There is one near the keycard."),
 
         new LevelDefinition(9, "The Regent's Palace", Theme.MANSION,
@@ -222,8 +238,10 @@ public final class LevelManager {
             .pulse(12, 23, 1, false, 2, 3, 1, 1)
             .loadout(1, 1, 1)
             .par(105)
+            .stakes(4, Dare.PICKPOCKET)
             .story("The Regent is home tonight. So is the Magpie. Try not to wake either of them.",
-                "A guard who finds a body will search the area. Choose where you leave them."),
+                "Captains also notice what the Magpie takes. That can work for you.",
+                "A guard who loses you follows the way you were heading. Turn a corner, then turn another."),
 
         new LevelDefinition(10, "The Grand Vault", Theme.VAULT,
             "##########################",
@@ -247,13 +265,17 @@ public final class LevelManager {
             .captain(5, 16, 5, 23, 10, 23)
             .captain(10, 16, 10, 22)
             .patrol(13, 14, 13, 20)
+            .rival(11, 4)
             .camera(3, 13, 4, 4, 1, LEFT, RIGHT)
             .laser(10, 20, 1, false, 1)
             .pulse(7, 11, 1, false, 3, 2, 0, 0)
             .loadout(1, 1, 2)
-            .par(155)
-            .story("The last page, and everything they stole from this city. Take the idols. Take the ledger. Vanish.",
-                "Each idol is worth four piles of gold. You need the vault to reach your quota.",
+            .par(115)
+            .debut(Feature.IDOL)
+            .stakes(5, Dare.NO_REWIND)
+            .story("The last page, and everything they stole from this city. The Magpie wants it too. Take the idols. "
+                    + "Take the ledger. Vanish.",
+                "You need idols from the vault to reach your quota.",
                 "The beam at the vault door never sleeps. Find its terminal.")
     };
 

@@ -5,7 +5,9 @@ import entities.Laser;
 import entities.SecurityCamera;
 import entities.Thief;
 import enums.Direction;
+import enums.Feature;
 import enums.GuardType;
+import game.Dare;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -27,6 +29,11 @@ public final class LevelDefinition {
     public final List<Laser> lasers = new ArrayList<>();
     public String briefing = "";
     public String[] tips = {};
+    /** What this heist introduces, shown as animated cards in the briefing. */
+    public Feature[] debuts = {};
+    public Dare dare = Dare.EVERY_COIN;
+    /** Difficulty from 1 to 5. */
+    public int heat = 1;
     public int par;
     public int smokes;
     public int lures;
@@ -45,6 +52,17 @@ public final class LevelDefinition {
     public LevelDefinition story(String briefing, String... tips) {
         this.briefing = briefing;
         this.tips = tips;
+        return this;
+    }
+
+    public LevelDefinition debut(Feature... debuts) {
+        this.debuts = debuts;
+        return this;
+    }
+
+    public LevelDefinition stakes(int heat, Dare dare) {
+        this.heat = heat;
+        this.dare = dare;
         return this;
     }
 

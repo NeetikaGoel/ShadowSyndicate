@@ -7,6 +7,7 @@ import entities.SecurityCamera;
 import entities.Thief;
 import enums.Direction;
 import enums.ItemType;
+import game.Dare;
 import game.GameInitializer;
 import game.GameState;
 import game.GameStateManager;
@@ -23,8 +24,13 @@ final class HeistBot {
 
     private final boolean takedowns;
     private final boolean dashes;
+    private final Dare dare;
 
-    HeistBot(boolean takedowns, boolean dashes) {
+    HeistBot(boolean takedowns, boolean dashes) { this(takedowns, dashes, null); }
+
+    /** With a dare, the bot only accepts a route that wins it. */
+    HeistBot(boolean takedowns, boolean dashes, Dare dare) {
+        this.dare = dare;
         this.takedowns = takedowns;
         this.dashes = dashes;
     }
@@ -51,7 +57,8 @@ final class HeistBot {
     }
 
     private Node search(Node start) {
-        boolean leave = start.state.isLedgerFound() && start.state.isExitUnlocked();
+        boolean leave = start.state.isLedgerFound() && start.state.isExitUnlocked()
+                && (dare == null || dare.isMet(start.state));
         ArrayDeque<Node> queue = new ArrayDeque<>();
         Set<String> seen = new HashSet<>();
         queue.add(start);
@@ -63,9 +70,10 @@ final class HeistBot {
                 if (!play(manager, move)) continue;
                 GameState state = manager.getState();
                 if (!state.isGhostRun() || !takedowns && state.getTakedowns() > 0) continue;
+                if (dare != null && dare.isBroken(state)) continue;
                 Node next = new Node(state, node.moves + move);
                 if (state.isWon()) {
-                    if (leave || state.isLedgerFound()) return next;
+                    if (leave || state.isLedgerFound() && (dare == null || dare.isMet(state))) return next;
                     continue;
                 }
                 if (!leave && progress(state) > progress(node.state)) return next;
@@ -81,11 +89,12 @@ final class HeistBot {
         return Character.isUpperCase(move) ? manager.movePlayer(d).isSuccess() : manager.dash(d).isSuccess();
     }
 
-    private static int progress(GameState state) {
+    private int progress(GameState state) {
         int disabled = 0;
         for (Laser laser : state.getLasers()) if (laser.isDisabled()) disabled = 1;
         for (SecurityCamera camera : state.getCameras()) if (camera.isDisabled()) disabled = 1;
-        return state.getPlayer().getGold() + (state.isLedgerFound() ? 1 : 0) + disabled + (hasKeyLeft(state) ? 0 : 1);
+        return state.getPlayer().getGold() + (state.isLedgerFound() ? 1 : 0) + disabled + (hasKeyLeft(state) ? 0 : 1)
+                + (dare == Dare.DEMOTION ? state.getCaptainsDown() : 0);
     }
 
     private static boolean hasKeyLeft(GameState state) {
@@ -106,6 +115,9 @@ final class HeistBot {
         for (Thief thief : state.getThieves()) key.append(';').append(thief.getRow()).append(',').append(thief.getCol()).append(thief.isAlive());
         for (Laser laser : state.getLasers()) key.append(';').append(state.getTurn() % laser.getPeriod());
         for (SecurityCamera camera : state.getCameras()) key.append(';').append(state.getTurn() % camera.getPeriod());
+        for (int r = 0; r < state.getGrid().getRows(); r++) {
+            for (int c = 0; c < state.getGrid().getCols(); c++) if (state.getGrid().getCell(r, c).isRobbed()) key.append('r').append(r * 100 + c);
+        }
         return key.append(state.getTurn() % 2).toString();
     }
 }

@@ -9,6 +9,8 @@ public class Cell {
     private CellType type;
     private ItemType item = ItemType.NONE;
     private int gold;
+    /** Gold was taken from here and no captain has noticed yet. */
+    private boolean robbed;
 
     public Cell(int row, int col, CellType type) {
         this.row = row;
@@ -20,6 +22,7 @@ public class Cell {
         this(other.row, other.col, other.type);
         this.item = other.item;
         this.gold = other.gold;
+        this.robbed = other.robbed;
     }
 
     public int getRow() { return row; }
@@ -33,6 +36,9 @@ public class Cell {
 
     public int getGold() { return gold; }
     public void setGold(int gold) { this.gold = Math.max(0, gold); }
+
+    public boolean isRobbed() { return robbed; }
+    public void setRobbed(boolean robbed) { this.robbed = robbed; }
 
     /** Doors are solid until a keycard opens them. */
     public boolean isWalkable() {

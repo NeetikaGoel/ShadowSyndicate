@@ -45,9 +45,10 @@ final class Art {
 
     enum Align { LEFT, CENTER, RIGHT }
 
-    enum Icon { GOLD, HEART, BLADE, HOURGLASS, SMOKE, LURE, DASH, STAR, KEY, PAGE, EYE, LOCK, TURN, COINS }
+    enum Icon { GOLD, HEART, BLADE, HOURGLASS, SMOKE, LURE, DASH, STAR, KEY, PAGE, EYE, LOCK, TURN, COINS, FLAME }
 
     private static final String DISPLAY_FAMILY = pick("Georgia", Font.SERIF);
+    private static final String HAND_FAMILY = pick("Segoe Print", "Bradley Hand", "Ink Free", DISPLAY_FAMILY);
     private static final String BODY_FAMILY = pick("Bahnschrift", "Segoe UI", Font.SANS_SERIF);
     private static final Map<Integer, BufferedImage> GLOWS = new ConcurrentHashMap<>();
     private static final Map<String, Font> FONTS = new ConcurrentHashMap<>();
@@ -64,6 +65,8 @@ final class Art {
     static Font body(double size) { return font(BODY_FAMILY, Font.PLAIN, size); }
     static Font bold(double size) { return font(BODY_FAMILY, Font.BOLD, size); }
     static Font display(double size) { return font(DISPLAY_FAMILY, Font.BOLD, size); }
+    /** Handwriting, for notes on paper. */
+    static Font hand(double size) { return font(HAND_FAMILY, HAND_FAMILY.equals(DISPLAY_FAMILY) ? Font.ITALIC : Font.BOLD, size); }
     static Font italic(double size) { return font(DISPLAY_FAMILY, Font.ITALIC, size); }
 
     private static Font font(String family, int style, double size) {
@@ -371,6 +374,22 @@ final class Art {
                 fill(g, override == null ? TEXT : override, eye);
                 fill(g, INK, oval(0, 0, 5.5, 5.5));
                 fill(g, Color.WHITE, oval(-2, -2, 1.6, 1.6));
+                break;
+            }
+            case FLAME: {
+                Path2D flame = new Path2D.Double();
+                flame.moveTo(0, 14);
+                flame.curveTo(-15, 13, -13, -2, -5, -8);
+                flame.curveTo(-5, -3, -2, -3, -1, -6);
+                flame.curveTo(0, -11, -1, -14, 3, -17);
+                flame.curveTo(3, -9, 13, -5, 12, 4);
+                flame.curveTo(11, 11, 7, 14, 0, 14);
+                if (override != null) {
+                    fill(g, override, flame);
+                } else {
+                    vertical(g, new Color(255, 150, 50), new Color(226, 50, 50), -16, 14, flame);
+                    fill(g, new Color(255, 220, 110), oval(0.5, 8, 4.4, 5.4));
+                }
                 break;
             }
             case LOCK:

@@ -8,6 +8,7 @@ public final class HeistReport {
     public static final int GHOST_BONUS = 150;
     public static final int PAR_BONUS = 100;
     public static final int MERCY_BONUS = 50;
+    public static final int DARE_BONUS = 100;
 
     public final int levelId;
     public final int gold;
@@ -17,6 +18,7 @@ public final class HeistReport {
     public final boolean ghost;
     public final boolean underPar;
     public final boolean mercy;
+    public final boolean dare;
 
     public HeistReport(GameState state) {
         LevelDefinition level = LevelManager.get(state.getCurrentLevelId());
@@ -28,6 +30,7 @@ public final class HeistReport {
         ghost = state.isGhostRun();
         underPar = turns <= par;
         mercy = state.getTakedowns() == 0;
+        dare = level.dare.isMet(state);
     }
 
     /** One star for escaping, one for the ledger page, one for never being seen. */
@@ -35,7 +38,7 @@ public final class HeistReport {
 
     public int payout() {
         return gold + (ledger ? LEDGER_BONUS : 0) + (ghost ? GHOST_BONUS : 0)
-                + (underPar ? PAR_BONUS : 0) + (mercy ? MERCY_BONUS : 0);
+                + (underPar ? PAR_BONUS : 0) + (mercy ? MERCY_BONUS : 0) + (dare ? DARE_BONUS : 0);
     }
 
     public String rank() {

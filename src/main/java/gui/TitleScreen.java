@@ -11,6 +11,10 @@ import java.awt.Graphics2D;
 import util.SaveFiles;
 
 final class TitleScreen extends Screen {
+    private double width = 1920;
+    private double lean;
+    private double wantedLean;
+
     TitleScreen(GameCanvas canvas) {
         super(canvas);
         GameState saved = SaveFiles.loadHeist();
@@ -28,6 +32,24 @@ final class TitleScreen extends Screen {
         setFocus(0);
     }
 
+    /** A gleam that runs across the lettering every few seconds. */
+    private void shine(Graphics2D g, String text, double x, double y, double delay) {
+        double t = (time % 5.5 - 1.2 - delay) / 0.9;
+        if (t <= 0 || t >= 1) return;
+        java.awt.Shape letters = java.awt.geom.AffineTransform.getTranslateInstance(x, y)
+                .createTransformedShape(Art.display(132).createGlyphVector(g.getFontRenderContext(), text).getOutline());
+        float at = (float) (x - 140 + t * 900);
+        g.setPaint(new java.awt.LinearGradientPaint(at, (float) y, at + 130, (float) y + 40, new float[]{0f, 0.5f, 1f},
+                new Color[]{new Color(255, 255, 255, 0), new Color(255, 255, 255, 210), new Color(255, 255, 255, 0)}));
+        g.fill(letters);
+    }
+
+    @Override
+    void moved(double x, double y) { wantedLean = Art.clamp(x / width * 2 - 1, -1, 1); }
+
+    @Override
+    void update(double dt) { lean += (wantedLean - lean) * Math.min(1, dt * 4); }
+
     @Override
     void enter() { Audio.music(Track.MENU); }
 
@@ -41,15 +63,19 @@ final class TitleScreen extends Screen {
 
     @Override
     void paint(Graphics2D g, double w, double h) {
+        width = w;
         Skyline.paint(g, w, h, time, 0, true);
-        g.setPaint(new java.awt.GradientPaint(0, 0, new Color(6, 7, 20, 215), (float) (w * 0.6), 0, new Color(6, 7, 20, 0)));
-        g.fill(Art.round(0, 0, w * 0.6, h, 0));
+        Skyline.hero(g, w, h, time, lean, canvas.profile.ledgerPages());
         double x = w * 0.07;
         double rise = (1 - Art.easeOut(time / 0.8)) * 40;
         Art.text(g, "TEN HEISTS. ONE LEDGER. NO WITNESSES.", x + 4, h * 0.17 - rise, Art.bold(20), Art.TEAL, LEFT);
         Art.goldText(g, "Shadow", x, h * 0.17 + 118 - rise, 132, LEFT);
         Art.goldText(g, "Syndicate", x, h * 0.17 + 236 - rise, 132, LEFT);
+        shine(g, "Shadow", x, h * 0.17 + 118 - rise, 0);
+        shine(g, "Syndicate", x, h * 0.17 + 236 - rise, 0.18);
         Art.shadowText(g, "LEDGER OF GOLD", x + 6, h * 0.17 + 304 - rise, Art.bold(34), Art.PAPER, LEFT);
+        Art.line(g, Art.alpha(Art.GOLD, 0.7), 2, x + 316, h * 0.17 + 293 - rise, x + 590, h * 0.17 + 293 - rise);
+        Art.fill(g, Art.GOLD, Art.poly(x + 600, h * 0.17 + 293 - rise, x + 608, h * 0.17 + 285 - rise, x + 616, h * 0.17 + 293 - rise, x + 608, h * 0.17 + 301 - rise));
         double y = h * 0.17 + 348;
         for (Button button : buttons) {
             button.at(x, y, 440, 54).draw(g);

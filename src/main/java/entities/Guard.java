@@ -26,6 +26,9 @@ public class Guard {
     private boolean stunned;
     private boolean alive = true;
     private boolean bodyFound;
+    /** Where the player was heading when last seen, or null when there is no trail to follow. */
+    private Direction trail;
+    private boolean fooled;
 
     /** A guard who walks between waypoints, either back and forth or in a loop. */
     public Guard(GuardType type, boolean loop, int[][] patrolPath) {
@@ -71,6 +74,8 @@ public class Guard {
         this.stunned = other.stunned;
         this.alive = other.alive;
         this.bodyFound = other.bodyFound;
+        this.trail = other.trail;
+        this.fooled = other.fooled;
     }
 
     public final void resetToPost() {
@@ -83,6 +88,7 @@ public class Guard {
         mode = GuardMode.PATROL;
         timer = 0;
         stunned = false;
+        trail = null;
     }
 
     /** One patrol turn. Changing direction takes the whole turn, so players can read it coming. */
@@ -158,9 +164,16 @@ public class Guard {
     public boolean isBodyFound() { return bodyFound; }
     public void setBodyFound(boolean bodyFound) { this.bodyFound = bodyFound; }
 
+    public Direction getTrail() { return trail; }
+    public void setTrail(Direction trail) { this.trail = trail; }
+    /** Captains remember being tricked by a lure coin. */
+    public boolean isFooled() { return fooled; }
+    public void setFooled(boolean fooled) { this.fooled = fooled; }
+
     /** Compact description of everything that affects future behavior. */
     public String signature() {
         return row + "," + col + "," + direction.ordinal() + "," + mode.ordinal() + "," + patrolIndex + ","
-                + movingForward + "," + (dwell == 0 ? 0 : dwellCounter % (dwell * facings.length)) + "," + timer + "," + alive;
+                + movingForward + "," + (dwell == 0 ? 0 : dwellCounter % (dwell * facings.length)) + "," + timer + "," + alive + "," + trail + fooled
+                + (mode == GuardMode.PATROL ? "" : "," + targetRow + "," + targetCol);
     }
 }

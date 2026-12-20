@@ -8,7 +8,9 @@ import enums.CellType;
 import enums.Direction;
 import enums.GuardMode;
 import enums.ItemType;
+import enums.GuardType;
 import game.ActionResult;
+import game.Dare;
 import game.GameConfig;
 import game.GameEvent.Type;
 import game.GameInitializer;
@@ -51,6 +53,12 @@ public final class GameTests {
         run("gold is never created or lost", GameTests::goldIsConserved);
         run("heists survive a save and load", GameTests::savesRoundTrip);
         run("profile rewards only improvement", GameTests::profileRewardsImprovement);
+        run("captains notice missing gold", GameTests::captainsNoticeThefts);
+        run("captains are fooled only once", GameTests::captainsLearnAboutLures);
+        run("guards follow the trail", GameTests::guardsFollowTheTrail);
+        run("the Magpie runs with the loot", GameTests::rivalsFlee);
+        run("searching guards look into alcoves", GameTests::searchersCheckShadows);
+        run("every dare can be won unseen", GameTests::everyDareCanBeWon);
         run("every level can be ghosted", GameTests::everyLevelCanBeGhosted);
         System.out.println(failures == 0 ? "ALL TESTS PASSED" : failures + " TEST(S) FAILED");
         System.exit(failures == 0 ? 0 : 1);
@@ -240,7 +248,9 @@ public final class GameTests {
         manager.movePlayer(Direction.RIGHT);
         manager.rewind();
         check(manager.getState().getRewindsLeft() == GameConfig.BASE_REWINDS - 1, "rewind costs a charge");
+        check(manager.getState().getRewindsUsed() == 1, "used rewinds are counted");
         manager.getState().setRewindsLeft(GameConfig.BASE_REWINDS);
+        manager.getState().setRewindsUsed(0);
         check(before.equals(JsonUtils.toJson(manager.getState())), "state differs after rewind");
     }
 
@@ -335,6 +345,75 @@ public final class GameTests {
         check(profile.getBank() == report.payout(), "bank");
         check(profile.buy(Upgrade.LURE_PURSE) && profile.upgradeLevel(Upgrade.LURE_PURSE) == 1, "buy");
         check(GameInitializer.initializeGame(1, profile).getPlayer().getLures() == 1, "upgrade applies");
+    }
+
+    private static Guard captain(int... path) {
+        return new Guard(GuardType.CAPTAIN, false, new int[][]{{path[0], path[1]}, {path[2], path[3]}});
+    }
+
+    private static void captainsNoticeThefts() {
+        for (boolean isCaptain : new boolean[]{true, false}) {
+            Guard guard = isCaptain ? captain(1, 1, 1, 7) : new Guard(GuardType.WATCHMAN, false, new int[][]{{1, 1}, {1, 7}});
+            GameState state = room(guard, "#########", "#.......#", "#########", "#.......#", "#P......#", "#########");
+            state.getGrid().getCell(1, 5).setRobbed(true);
+            ActionResult result = new GameStateManager(state).waitTurn();
+            check(result.has(Type.GOLD_MISSED) == isCaptain, "only captains count the gold");
+            check((guard.getMode() == GuardMode.INVESTIGATE) == isCaptain, "captain goes to look");
+        }
+    }
+
+    private static void captainsLearnAboutLures() {
+        GameState state = room(captain(1, 5, 1, 3), "#######", "#.....#", "#.....#", "#.###.#", "#P....#", "#######");
+        state.getPlayer().setLures(2);
+        GameStateManager manager = new GameStateManager(state);
+        check(manager.throwLure(Direction.RIGHT).has(Type.HEARD), "the first coin works");
+        ActionResult second = manager.throwLure(Direction.RIGHT);
+        check(second.has(Type.SAW_THROUGH) && !second.has(Type.HEARD), "the second does not");
+    }
+
+    private static void guardsFollowTheTrail() {
+        GameState state = room(sentry(1, 2, Direction.RIGHT), "#########", "#.......#", "#.#####.#", "#.......#", "#.#####.#", "#P......#", "#########");
+        Guard guard = state.getGuards().get(0);
+        guard.chase(1, 3);
+        guard.setTrail(Direction.RIGHT);
+        GameStateManager manager = new GameStateManager(state);
+        manager.waitTurn();
+        check(manager.waitTurn().has(Type.FOLLOWING), "the guard carries on");
+        check(guard.getTargetCol() == 6 && guard.getMode() == GuardMode.INVESTIGATE, "three tiles further");
+    }
+
+    private static void rivalsFlee() {
+        GameState state = room(sentry(1, 1, Direction.UP), "#######", "#.#####", "#######", "#.P...#", "#######");
+        Thief thief = new Thief(3, 3);
+        state.getThieves().add(thief);
+        state.getGrid().getCell(3, 1).setItem(ItemType.GOLD);
+        GameStateManager manager = new GameStateManager(state);
+        manager.waitTurn();
+        manager.waitTurn();
+        check(thief.getCol() == 3, "empty-handed, the player is only in the way");
+        thief.setGold(50);
+        manager.waitTurn();
+        manager.waitTurn();
+        check(thief.getCol() == 4, "with loot, the Magpie backs off");
+    }
+
+    private static void searchersCheckShadows() {
+        GameState state = room(sentry(1, 1, Direction.RIGHT), "#######", "#.~~..#", "#######", "#P....#", "#######");
+        Guard guard = state.getGuards().get(0);
+        check(Vision.depthSeen(state, guard, 1, 3) == 0, "an alcove two tiles away is safe from a calm guard");
+        guard.search(4);
+        check(Vision.depthSeen(state, guard, 1, 3) == 2, "a searching guard checks it");
+    }
+
+    private static void everyDareCanBeWon() {
+        Set<Integer> failed = new HashSet<>();
+        for (int id = 1; id <= LevelManager.count(); id++) {
+            Dare dare = LevelManager.get(id).dare;
+            String moves = new HeistBot(dare == Dare.DEMOTION, false, dare).solve(id);
+            System.out.println("    level " + id + ", " + dare.title + ": " + (moves == null ? "NO ROUTE" : moves.length() + " turns"));
+            if (moves == null) failed.add(id);
+        }
+        check(failed.isEmpty(), "no unseen route wins the dare on levels " + failed);
     }
 
     private static void everyLevelCanBeGhosted() {

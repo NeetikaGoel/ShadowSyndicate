@@ -606,16 +606,4 @@ final class WorldView {
             }
         }
     }
-
-    /** A still preview for the campaign map. */
-    static BufferedImage thumbnail(int levelId, int width, int height) {
-        WorldView view = new WorldView(new GameStateManager(game.GameInitializer.initializeGame(levelId)));
-        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = image.createGraphics();
-        Art.quality(g);
-        view.time = 1;
-        view.render(g, 4, 4, width - 8, height - 8);
-        g.dispose();
-        return image;
-    }
 }

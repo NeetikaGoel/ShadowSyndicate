@@ -35,7 +35,7 @@ public final class Vision {
     private Vision() { }
 
     /** Cone tiles: one wide next to the viewer, widening by one on each side every two tiles. */
-    public static List<Tile> cone(GameState state, int row, int col, Direction facing, int range, boolean seesShadow) {
+    public static List<Tile> cone(GameState state, int row, int col, Direction facing, int range, int shadowDepth) {
         List<Tile> tiles = new ArrayList<>();
         if (state.isSmoke(row, col)) return tiles;
         Grid grid = state.getGrid();
@@ -44,7 +44,7 @@ public final class Vision {
                 int r = row + facing.dr * depth + facing.dc * side;
                 int c = col + facing.dc * depth + facing.dr * side;
                 if (grid.blocksSight(r, c) || state.isSmoke(r, c)) continue;
-                if (!seesShadow && depth > 1 && grid.typeAt(r, c) == CellType.SHADOW) continue;
+                if (depth > shadowDepth && grid.typeAt(r, c) == CellType.SHADOW) continue;
                 if (isClear(state, row, col, facing, depth, side)) tiles.add(new Tile(r, c, depth));
             }
         }
@@ -68,12 +68,13 @@ public final class Vision {
     }
 
     public static List<Tile> of(GameState state, Guard guard) {
-        return cone(state, guard.getRow(), guard.getCol(), guard.getDirection(), guard.getVisionRange(),
-                guard.getMode() == GuardMode.CHASE);
+        int shadowDepth = guard.getMode() == GuardMode.CHASE ? guard.getVisionRange()
+                : guard.getMode() == GuardMode.SEARCH ? GameConfig.SEARCH_SHADOW_DEPTH : 1;
+        return cone(state, guard.getRow(), guard.getCol(), guard.getDirection(), guard.getVisionRange(), shadowDepth);
     }
 
     public static List<Tile> of(GameState state, SecurityCamera camera) {
-        return cone(state, camera.getRow(), camera.getCol(), camera.directionAt(state.getTurn()), camera.getRange(), false);
+        return cone(state, camera.getRow(), camera.getCol(), camera.directionAt(state.getTurn()), camera.getRange(), 1);
     }
 
     /** How far away a guard sees a tile, or 0 when it does not. */

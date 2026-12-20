@@ -32,6 +32,10 @@ public class GameState {
     private int timesCaught;
     private int takedowns;
     private int rewindsLeft;
+    private int rewindsUsed;
+    private int gadgetsUsed;
+    private int captainsDown;
+    private int rivalLoot;
     private boolean ledgerFound;
     private boolean gameOver;
     private boolean won;
@@ -58,6 +62,10 @@ public class GameState {
         timesCaught = other.timesCaught;
         takedowns = other.takedowns;
         rewindsLeft = other.rewindsLeft;
+        rewindsUsed = other.rewindsUsed;
+        gadgetsUsed = other.gadgetsUsed;
+        captainsDown = other.captainsDown;
+        rivalLoot = other.rivalLoot;
         ledgerFound = other.ledgerFound;
         gameOver = other.gameOver;
         won = other.won;
@@ -100,6 +108,15 @@ public class GameState {
     public void addTakedown() { takedowns++; }
     public int getRewindsLeft() { return rewindsLeft; }
     public void setRewindsLeft(int rewindsLeft) { this.rewindsLeft = Math.max(0, rewindsLeft); }
+    public int getRewindsUsed() { return rewindsUsed; }
+    public void setRewindsUsed(int rewindsUsed) { this.rewindsUsed = rewindsUsed; }
+    public int getGadgetsUsed() { return gadgetsUsed; }
+    public void addGadget() { gadgetsUsed++; }
+    public int getCaptainsDown() { return captainsDown; }
+    public void addCaptainDown() { captainsDown++; }
+    /** Gold taken back from rivals in this heist. */
+    public int getRivalLoot() { return rivalLoot; }
+    public void addRivalLoot(int gold) { rivalLoot += gold; }
     public boolean isLedgerFound() { return ledgerFound; }
     public void setLedgerFound(boolean ledgerFound) { this.ledgerFound = ledgerFound; }
     public boolean isGameOver() { return gameOver; }

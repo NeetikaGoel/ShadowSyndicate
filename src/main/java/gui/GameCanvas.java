@@ -37,6 +37,7 @@ final class GameCanvas extends JComponent {
     GameCanvas(GameWindow window, PlayerProfile profile) {
         this.window = window;
         this.profile = profile;
+        Reel.background = window != null;
         setFocusable(true);
         setFocusTraversalKeysEnabled(false);
         setOpaque(true);

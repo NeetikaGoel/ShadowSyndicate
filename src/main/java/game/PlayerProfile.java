@@ -9,6 +9,7 @@ public class PlayerProfile {
         public boolean escaped;
         public boolean ledger;
         public boolean ghost;
+        public boolean dare;
         public int bestTurns;
         public int bestPayout;
         public String rank = "";
@@ -53,6 +54,12 @@ public class PlayerProfile {
         return pages;
     }
 
+    public int daresWon() {
+        int won = 0;
+        for (Record record : records.values()) if (record.dare) won++;
+        return won;
+    }
+
     public int upgradeLevel(Upgrade upgrade) { return upgrades.getOrDefault(upgrade.name(), 0); }
 
     public boolean canBuy(Upgrade upgrade) {
@@ -75,6 +82,7 @@ public class PlayerProfile {
         record.escaped = true;
         record.ledger |= report.ledger;
         record.ghost |= report.ghost;
+        record.dare |= report.dare;
         if (record.bestTurns == 0 || report.turns < record.bestTurns) record.bestTurns = report.turns;
         if (record.rank.isEmpty() || "SABC".indexOf(report.rank()) < "SABC".indexOf(record.rank)) record.rank = report.rank();
         record.bestPayout = Math.max(record.bestPayout, report.payout());
