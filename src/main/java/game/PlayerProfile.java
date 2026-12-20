@@ -33,7 +33,9 @@ public class PlayerProfile {
         return record == null ? new Record() : record;
     }
 
+    /** The furthest heist that can be played. -Dshadow.unlock=true opens all of them for a presentation. */
     public int unlockedLevel() {
+        if (Boolean.getBoolean("shadow.unlock")) return LevelManager.count();
         int level = 1;
         while (level < LevelManager.count() && record(level).escaped) level++;
         return level;

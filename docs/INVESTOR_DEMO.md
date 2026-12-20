@@ -2,45 +2,82 @@
 
 ## One sentence
 
-**Shadow Syndicate is a stealth heist where every move changes the patrol map, and the player trades risk for a clean extraction.**
+**Shadow Syndicate is a stealth game where the guards only move when you do, so every step is a puzzle you can read.**
 
-## The 3 minute walkthrough
+## Before the meeting
 
-### 1. Set the premise (20 seconds)
+1. Open a terminal in the project folder and run `.\build.bat demo`. All ten heists are open, and the demo keeps its own save, so it never touches your real progress.
+2. Press **F11** for full screen and check the sound. Volume is under **Settings**.
+3. Play the route below twice. The same moves always give the same result.
+4. Run `.\build.bat jar` as a backup. `dist\ShadowSyndicate.jar` starts without compiling.
 
-From the command screen, introduce the operative's goal: enter a guarded district, recover the ledger's gold, and escape. Point out the three operation cards and the persistent unlock path.
+Do not plan on the `.exe` unless you have tested it on the presenting computer. It is not code signed, and Windows may block it.
 
-### 2. Show the tactical language (40 seconds)
+## The five-minute walkthrough
 
-Deploy **The Old Quarter**. Identify the operative, gold cache, exit marker, and the amber/red vision lanes. Explain that walls cut off sight and that the enemies only take their patrol phase after the player's action.
+### 1. The hook (30 seconds)
 
-### 3. Play the risk/reward loop (90 seconds)
+Stay on the title screen.
 
-Use the arrow keys or **W A S D** to move. Collect a cache and point to the gold quota moving in the left panel. Let a guard advance once so the audience can see its one-tile movement and changing sight direction. Use the field guide (**H**) to summarize the combat, lives, and blade rules. The board is deterministic, so this sequence can be rehearsed.
+> "The Regent stole the city's savings and hid the proof in a ledger torn into ten pages. You are the thief who is going to steal it back."
 
-### 4. Close on extraction and progression (30 seconds)
+### 2. The core idea (90 seconds)
 
-Show the exit quota, the pause/restart controls, and the next operation card. Describe the current build as a playable vertical slice and use the release roadmap to frame the next investment: production art, more authored maps, audio, persistent mission saves, broader input support, and packaging.
+Start **The Old Quarter**. Take the first three steps of the route below, then stop.
 
-## Suggested narration
+> "Nothing moves until I do. Red tiles mean I am caught. Amber means I am spotted and chased. That arrow shows what the guard does next."
 
-> "This is a stealth game where the map reacts to each decision. You can take a safer route for the quota, or cut through a sight lane and risk a fight. The current prototype proves the core loop: readable patrols, clear stakes, recovery of gold, and extraction. The three operations give us a repeatable path for expanding content and difficulty."
+Hold **Tab** to show next turn's danger. Then carry on with the route, which earns three stars and rank S in 48 turns. Use single key presses:
 
-## Demo preparation
+| Part | Keys |
+| --- | --- |
+| First | → → → ↓ ↓ ↓ → ↓ → → ↑ ↑ → ↓ → ↓ ↓ |
+| Then | → → → ↓ → ↑ ← ← ↑ ↑ ↓ ↓ ← ← |
+| Last | ↑ ↑ ↑ ↑ ↑ → → → → → ↓ ↓ → ↓ ↓ ↓ ↓ |
 
-- Build from the repository root with `build.bat` before the meeting.
-- Keep the game at a comfortable window size; the tactical board scales with the available space.
-- Start with **The Old Quarter**. Its small map is easier to explain and its seeded layout is repeatable.
-- Use the field guide if the audience wants the full rules; return to the board with its button.
-- Keep [the release roadmap](RELEASE_ROADMAP.md) available for questions about scope and next steps.
+If you make a mistake, press **Z** to rewind. That is worth showing anyway.
 
-## What this prototype demonstrates
+![Results screen](images/results.jpg)
 
-- A distinct visual identity for mission selection and the tactical board
-- A clear risk/reward loop with patrol sight, combat, gold quota, and extraction
-- Predictable, deterministic operations suitable for a live walkthrough
-- A small but extensible Java model with explicit state transitions
+### 3. Getting caught (45 seconds)
 
-## Claims to keep precise
+Choose **Play again** and walk into a red tile on purpose. The spotlight closes, you lose a life, and you keep the gold you stole.
 
-This is an offline, single-player desktop prototype. It does not include online play, a mid-operation save, audio, gamepad input, a content editor, or a production installer. Mission unlocks persist locally on the current computer account. Use the roadmap to distinguish the working prototype from planned production features.
+> "Failure is quick and funny. It costs a life, not your progress."
+
+### 4. Depth (90 seconds)
+
+Open the city map and start **The Observatory**.
+
+> "Six levels later it is the same rule with more to read: cameras, locked doors, and a terminal that switches the whole network off."
+
+Press **1** to drop smoke, or throw a lure coin with **2** and a direction. Then show **The Grand Vault** on the map.
+
+![The Grand Vault](images/grand-vault.jpg)
+
+### 5. Why players return (45 seconds)
+
+Open the **Black Market** and point out the upgrades.
+
+> "Three stars per level, a rank, and gold for permanent upgrades. A replay pays only if you beat your best."
+
+## Questions to expect
+
+| Question | Answer |
+| --- | --- |
+| How much content is there? | Ten hand-made levels, five settings, three guard types, a rival thief, three gadgets and six upgrades. |
+| Are the levels fair? | A test program finishes every level within par, unseen, with no gadgets and no takedowns. It runs with the other tests. |
+| How long does a level take? | Par is between 55 and 155 turns. Real playing times have not been measured yet. |
+| How fast can you add levels? | A level is a text map plus a short list of guards and devices. The tests check that it is well formed and can be finished. |
+| Who owns the art and music? | The current game draws its art and generates its audio in code. It uses no stock assets. AI tools helped make it. |
+| Does it run on phones? | Not today. It is a Java desktop game. The rules are separate from the drawing code, which would help a port. |
+
+## Claims to keep accurate
+
+- This is a complete, playable prototype. It is not a released product.
+- It has been tested by automated tests and scripted play, not by a group of outside players.
+- It is single-player and offline. It has no gamepad support, key remapping or translations.
+- It has been tested on Windows only.
+- There are no player numbers, retention figures or revenue figures. Do not imply any.
+
+The [release roadmap](RELEASE_ROADMAP.md) covers what funding would pay for next.

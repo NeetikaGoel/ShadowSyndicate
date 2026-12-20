@@ -5,7 +5,7 @@ cd /d "%~dp0"
 
 set "TASK=%~1"
 if "%TASK%"=="" set "TASK=run"
-for %%T in (run compile test uitest jar exe) do if /i "%TASK%"=="%%T" goto build
+for %%T in (run demo compile test uitest jar exe) do if /i "%TASK%"=="%%T" goto build
 goto usage
 
 :build
@@ -24,6 +24,11 @@ goto %TASK%
 
 :run
 java -cp "out;lib/*" main.Main
+exit /b
+
+:demo
+echo Demo mode: every heist is open. Progress is kept apart from your own save.
+java -Dshadow.unlock=true -Dshadow.home="%USERPROFILE%\.shadow-syndicate-demo" -cp "out;lib/*" main.Main
 exit /b
 
 :compile
@@ -88,6 +93,7 @@ exit /b 0
 echo Usage: build.bat [task]
 echo.
 echo   run      Compile and play (default)
+echo   demo     Compile and play with every heist open, using a separate save
 echo   compile  Compile only
 echo   test     Compile and run the rules and audio tests
 echo   uitest   Compile and play through the real window automatically

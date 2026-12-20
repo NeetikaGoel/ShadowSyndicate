@@ -1,78 +1,133 @@
 # Shadow Syndicate: Ledger of Gold
 
-**A tactical stealth heist prototype built in Java Swing.** Read the patrols, recover enough gold, and reach extraction before the security net closes.
+A turn-based stealth heist for the desktop. The guards only move when you do, so every step is a decision: read the flashlights, take the gold, find the torn ledger page and leave without being seen.
 
-This repository contains a playable desktop prototype with three operations, a tactical grid, directional enemy sight, combat, mission progression, and a cinematic command screen. It is designed to be easy to build and demonstrate from a clean checkout.
+![Title screen](docs/images/title.jpg)
 
-## Play the prototype
+| | |
+| --- | --- |
+| ![Lantern Row](docs/images/lantern-row.jpg) | ![The Observatory](docs/images/observatory.jpg) |
+| ![The Regent's Palace](docs/images/palace.jpg) | ![The Grand Vault](docs/images/grand-vault.jpg) |
 
-### Requirements
+## Play
 
-- JDK 11 or later (`java` and `javac` on `PATH`)
-- The bundled Gson dependency at `lib/gson-2.10.1.jar`
-- Windows for the one-click launcher; other platforms can use the manual commands below
+You need JDK 11 or later, with `java` and `javac` on your `PATH`. Nothing else has to be downloaded.
 
-### Windows quick start
+### From a terminal on Windows
 
-Double click `build.bat` from the project folder. It compiles the Java sources, copies the artwork into the output folder, and launches the game.
+Open a terminal in the project folder.
 
-### Manual build and launch
+**PowerShell, including the VS Code terminal:**
 
-Run these commands from the repository root on Windows:
-
-```cmd
-if not exist out mkdir out
-javac -encoding UTF-8 -cp ".;lib/*" -d out src\main\java\entities\*.java src\main\java\enums\*.java src\main\java\game\*.java src\main\java\util\*.java src\main\java\world\*.java src\main\java\main\*.java src\main\java\gui\*.java
-xcopy /E /I /Y src\main\java\images out\images
-java -cp "out;lib/*" main.Main
+```powershell
+.\build.bat
 ```
 
-On macOS or Linux, replace the classpath separator `;` with `:` and use the corresponding path separators. For example, `-cp ".:lib/*"`.
+**Command Prompt:**
 
-## Controls
+```cmd
+build.bat
+```
+
+This compiles the game and starts it. The `.\` matters in PowerShell, which does not run programs from the current folder without it.
+
+### From VS Code
+
+Double-clicking `build.bat` in the VS Code file list only opens it as text. Use one of these instead:
+
+- Press **Ctrl+Shift+B**. The project includes a build task that compiles and starts the game.
+- Choose **Terminal > New Terminal**, then type `.\build.bat`.
+
+Double-clicking `build.bat` does work in Windows File Explorer.
+
+### Other tasks
+
+| Command (PowerShell) | What it does |
+| --- | --- |
+| `.\build.bat` | Compile and play |
+| `.\build.bat demo` | Play with all ten heists open, using a separate save |
+| `.\build.bat test` | Run the rules and audio tests |
+| `.\build.bat uitest` | Open the real window and play through it automatically |
+| `.\build.bat jar` | Create `dist\ShadowSyndicate.jar` |
+| `.\build.bat exe` | Create a Windows app folder that does not need Java installed (JDK 14 or later) |
+| `.\build.bat help` | List the tasks |
+
+The app made by `exe` is not code signed. Windows Smart App Control or SmartScreen may block it, so use the jar or `build.bat` on computers where that happens.
+
+### macOS and Linux
+
+The code has no Windows-only parts, but it has only been tested on Windows.
+
+```sh
+mkdir -p out
+find src/main/java -name '*.java' > sources.txt
+javac --release 11 -encoding UTF-8 -cp "lib/*" -d out @sources.txt
+java -cp "out:lib/*" main.Main
+```
+
+## How to play
+
+1. **Steal 80% of the gold** on the map. The exit opens as soon as you have it.
+2. **Stay out of the light.** Red tiles get you caught. On amber tiles you are spotted and chased.
+3. **Reach the exit.** Escaping earns one star, the ledger page a second, and never being seen a third.
 
 | Input | Action |
 | --- | --- |
-| Arrow keys or **W A S D** | Move one tile |
-| **Esc** | Pause; after the mission ends, return to command |
-| **H** | Open the field guide |
-| **R** | Restart the current operation after confirmation |
-| Mouse | Select an operation or use the on-screen controls |
+| Arrow keys or **W A S D** | Move one tile. Hold to keep walking; you stop before danger |
+| Mouse click | Walk to a tile, avoiding watched tiles when there is a way around |
+| **Space** | Wait one turn |
+| **1** | Drop a smoke bomb |
+| **2**, then a direction | Throw a lure coin |
+| **3**, then a direction | Dash two tiles |
+| **Z** or **Backspace** | Rewind one turn |
+| **Tab** (hold) | See which tiles will be watched next turn |
+| **H** or **F1** | Field guide |
+| **R** | Restart the heist |
+| **Esc** or **P** | Pause, settings, save and leave |
+| **F11** | Full screen |
 
-Each successful step or combat action advances the guards; blocked movement has no turn cost. Red tiles show guard sight; amber tiles show rival sight. Walls block sight. Collect at least **80% of the available gold** and reach the green exit to complete an operation. Successful missions unlock the next operation. Unlocks persist in the local Java Preferences for the current computer account; a mission in progress is not saved.
+The in-game field guide explains every rule with a moving picture.
 
-## What is in the prototype
+![Field guide](docs/images/field-guide.jpg)
 
-- A cinematic mission select and a detailed, resize-aware tactical board
-- Three deterministic operations with different grid sizes and threat patterns
-- Stepwise guard routes, directional sight lanes, and wall occlusion
-- Gold collection, rival-held gold, combat, lives, blade durability, and extraction
-- Pause, restart, abort confirmation, keyboard help, and persistent operation unlocks
-- A centralized `GameState` and `GameStateManager` for predictable state changes
+## What is in the game
 
-See [Gameplay and architecture](docs/GAMEPLAY_AND_ARCHITECTURE.md) for the rules and code map, [Investor demo guide](docs/INVESTOR_DEMO.md) for a short presentation flow, and [Release roadmap](docs/RELEASE_ROADMAP.md) for the next work required before a public release.
+- **Ten hand-made heists** across five settings, from the Old Quarter to the Grand Vault. Each one introduces or combines ideas.
+- **Guards you can read.** Watchmen patrol, sentries turn on a rhythm, captains see further. An arrow shows what each one does next.
+- **Machines:** pulsing lasers, sweeping cameras, locked doors, and terminals that shut the network down.
+- **The Magpie,** a rival thief who takes gold before you can.
+- **Tools:** smoke, lure coins, a shadow dash and a limited rewind.
+- **Progress:** stars, ranks, ten ledger pages and six permanent upgrades at the Black Market.
+- **Music that reacts.** A tension layer rises when the guards are hunting you.
+- **Saves.** Progress is kept automatically, and an unfinished heist can be resumed.
+
+Progress is stored in the `.shadow-syndicate` folder in your home directory. Settings has a button to erase it.
 
 ## Project layout
 
 ```text
 src/main/java/
-  entities/   Player, Cell, Guard, Thief, Weapon
-  enums/      Directions, cell types, actions
-  game/       Configuration, initialization, state and rules
-  gui/        Swing command center and tactical board
-  images/     Game artwork
-  main/       Desktop entry point
-  util/       JSON and validation helpers
-  world/      Grid, level data and maze generation
-lib/          Bundled Gson dependency
-docs/         Gameplay, demo and release notes
-out/          Compiled output used by the Windows launcher
+  audio/      Synthesized effects, music and mixer
+  entities/   Guards, player, cameras, lasers
+  enums/      Directions, tiles, items, guard types
+  game/       Rules, levels, scoring and progress
+  gui/        Screens and drawing
+  main/       Entry point
+  util/       JSON and save files
+  world/      Grid, level format, pathfinding
+src/test/java/  Rules, audio and window tests
+lib/            Gson
+docs/           Design, demo and release notes
 ```
 
-## Prototype boundaries
+`src/main/java/images` holds artwork from the first prototype. The current game draws everything in code and does not use it.
 
-This is an investor-demo prototype, not a finished commercial release. It is a single-player desktop build with no mid-operation save, audio, gamepad support, online features, or installer. Mission unlocks are local to the computer account. The current artwork is a mix of supplied sprites and custom-painted grid detail.
+## More documents
+
+- [Gameplay and architecture](docs/GAMEPLAY_AND_ARCHITECTURE.md): exact rules, code structure and how to add a level
+- [Investor demo guide](docs/INVESTOR_DEMO.md): a rehearsed five-minute presentation
+- [Release roadmap](docs/RELEASE_ROADMAP.md): what is done and what a public release still needs
 
 ## AI assistance disclosure
 
-AI assistance was used to refine the interface, gameplay code, and project documentation. The team should review the rules, balance, and disclosure against the course requirements before submitting or presenting the project.
+AI assistance was used for the game code, level design, drawn artwork, synthesized audio and documentation. The team should review the work and this disclosure against the course requirements before submitting or presenting the project.
