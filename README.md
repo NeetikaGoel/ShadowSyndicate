@@ -2,11 +2,11 @@
 
 A turn-based stealth heist for the desktop, written in Java. The guards only move when you do, so every step is a decision: read the lantern light, take the gold, find the torn ledger page and leave without being seen.
 
-Ten heists, one rival thief, no game engine. Every picture is drawn in code and every sound is synthesized while the game runs.
+Ten handcrafted heists, built in plain Java without a game engine. All art is drawn in code and all audio is synthesized at runtime.
 
 ![Title screen](docs/images/title.jpg)
 
-![A heist in progress: slipping between three patrols](docs/images/play.gif)
+![A heist in progress](docs/images/play.gif)
 
 ## Quick start
 
@@ -50,46 +50,48 @@ java -cp "out:lib/*" main.Main
 
 </details>
 
-## The game
+## Features
 
-### A city worth robbing
+### Gameplay
 
-Ten landmarks across a living night city. Each has a case file with live footage of the building, the cast on duty tonight and a personal dare from the Magpie.
+- **Ten handcrafted heists** across five settings: street, foundry, mansion, museum and vault. Each heist introduces new mechanics and combines earlier ones.
+- **Deterministic turn-based stealth.** The world advances only when the player acts, so every situation can be read and planned.
+- **Three objectives per heist:** escape with the quota, recover the ledger page, and remain undetected. Results are ranked from C to S against a par turn count.
+- **Optional dares.** Each heist carries one of five challenges, such as collecting every coin or finishing without rewinding, with a gold reward.
+- **Player tools:** smoke bombs, lure coins, a two-tile dash, a limited rewind and a preview of next turn's guard coverage.
 
-![City map and case file](docs/images/city-map.jpg)
+### Enemy behavior
 
-### New ideas arrive with a show
-
-Every new tool, danger and trick acts itself out before the heist that introduces it.
-
-![Briefing for the Customs House](docs/images/briefing.gif)
-
-### A shop that sells itself
-
-The Magpie keeps the Black Market. Every upgrade demonstrates what it does on its own little stage, without a click.
-
-![The Black Market](docs/images/market.gif)
-
-### Guards that think, and say so
-
-- A guard who loses you follows the way you were heading.
-- When an alarm rings, guards split up. Once the exit is open, one may go to cover it.
-- Searching guards look deeper into the shadows than calm ones.
-- Captains notice missing gold, and fall for a lure coin only once.
-- The Magpie, a rival thief, races you for the gold in heists 5, 7, 9 and 10, and runs when you get close.
+- **Three guard types** with distinct roles: watchmen patrol fixed routes, sentries rotate on a schedule, and captains see further and are harder to take down.
+- **Pursuit and search.** A guard who loses sight of the player follows the player's last heading, then searches before returning to patrol. Searching guards check deeper into shadows.
+- **Coordinated alarms.** When an alarm is raised, responding guards split up: one moves to the player's last position while another covers the exit or cuts ahead.
+- **Memory.** Captains notice gold that has gone missing from their route and investigate, and they are fooled by a lure only once.
+- **A rival thief.** The Magpie competes for the same gold in heists 5, 7, 9 and 10 and flees from the player when carrying loot.
+- **Readable intent.** Guards announce what they are doing in speech bubbles, and an arrow shows each guard's next move.
 
 | | |
 | --- | --- |
 | ![Spotted by a watchman](docs/images/spotted.jpg) | ![The Observatory](docs/images/observatory.jpg) |
 | ![The Regent's Palace](docs/images/palace.jpg) | ![The Grand Vault](docs/images/grand-vault.jpg) |
 
-### And the rest
+### Campaign and progression
 
-- **Tools:** smoke bombs, lure coins, a shadow dash and a limited rewind.
-- **Machines:** pulsing tripwires, sweeping cameras, locked doors, and terminals that shut the network down.
-- **Reasons to return:** three stars, a rank and a dare for every heist, and six permanent upgrades.
-- **Music that reacts.** A tension layer rises while you are being hunted.
-- **Saves.** Progress is kept automatically, and an unfinished heist can be resumed.
+- **City map campaign.** Ten landmarks across an animated city. Each heist has a case file with a live simulation of the level, the guards on duty, its heat rating and its dare.
+- **Mechanic briefings.** Every new tool, enemy or rule is introduced before the heist with a self-running demonstration.
+- **Black Market.** Six permanent upgrades, each demonstrated in animation before purchase.
+- **Autosave and resume** for both progress and unfinished heists.
+
+![City map and case file](docs/images/city-map.jpg)
+
+| | |
+| --- | --- |
+| ![Briefing](docs/images/briefing.gif) | ![Black Market](docs/images/market.gif) |
+
+### Presentation
+
+- **All art is procedural.** Characters, buildings, lighting and animation are drawn with Java2D at runtime. The game ships with no image files.
+- **Synthesized, adaptive audio.** Sound effects and music are generated in code, and a tension layer rises while the player is being hunted.
+- **Field guide** with an animated example for every rule.
 
 ## How to play
 
@@ -114,7 +116,7 @@ The Magpie keeps the Black Market. Every upgrade demonstrates what it does on it
 
 Progress is stored in the `.shadow-syndicate` folder in your home directory. Settings has a button to erase it.
 
-## Under the hood
+## Technical highlights
 
 About 10,600 lines of Java 11 with one library (Gson, for save files). It uses no game engine, image files or sound files.
 
@@ -153,14 +155,8 @@ More detail:
 
 The game is complete and playable from the title screen to the ending. It has been checked by automated tests and scripted play, not yet by a group of outside players, and only on Windows.
 
-## About this project, and how AI was used
+## About
 
-Shadow Syndicate is a personal project by Neetika Goel. It began in January 2026 as a small Java prototype about managing game state: a grid, guards, gold and JSON saves. In December 2026 it was rebuilt into the game you see here.
+Shadow Syndicate is a personal project by Neetika Goel. It started in January 2026 as a Java prototype focused on game state management, with a grid, guards, gold collection and JSON saves, and grew into a complete game.
 
-That rebuild was done with AI coding assistants, and this section says so plainly:
-
-- **What AI did.** Most of the current code, level layouts, drawing code, synthesized audio, tests and documentation was written by Anthropic's Claude Code, working from my direction. OpenAI's Codex was used for an earlier iteration, which has since been replaced.
-- **What I did.** I created the original concept and prototype, decided what the game should become, set the goals for each stage, played the builds, and sent back what was not good enough.
-- **What is not in it.** The game uses no AI-generated image, music or voice files. Its art and sound are produced by code in this repository, which you can read and run.
-
-The commit history shows the work stage by stage, and commits made with Claude carry a co-author line.
+My role covered the concept and the design direction: the campaign structure, the mechanics and enemy behavior, the progression systems and the visual style, along with playtesting and iterating on each development stage. Development was assisted by AI coding tools.

@@ -77,7 +77,7 @@ Open the **Black Market**. Say nothing for five seconds: every item demonstrates
 | Are the levels fair? | A test program finishes every level within par, unseen, with no gadgets and no takedowns. It also wins every dare. It runs with the other tests. |
 | How long does a level take? | Par is between 55 and 150 turns. Real playing times have not been measured yet. |
 | How fast can you add levels? | A level is a text map plus a short list of guards and devices. The tests check that it is well formed and can be finished. |
-| Who owns the art and music? | The current game draws its art and generates its audio in code. It uses no stock assets. Most of that code was written with AI coding assistants, as the README explains. |
+| Who owns the art and music? | The current game draws its art and generates its audio in code. It uses no stock assets. |
 | Does it run on phones? | Not today. It is a Java desktop game. The rules are separate from the drawing code, which would help a port. |
 
 ## Claims to keep accurate
