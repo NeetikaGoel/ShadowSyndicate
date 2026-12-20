@@ -36,7 +36,7 @@ final class Demos {
     static void play(Graphics2D target, Feature feature, double x, double y, double w, double h, double time) {
         Graphics2D g = (Graphics2D) target.create();
         g.clip(round(x, y, w, h, 16));
-        double scale = Math.max(h / 160, Math.min(w / 400, h / 140));
+        double scale = h / 158;
         g.translate(x + w / 2, y + h - 160 * scale);
         g.scale(scale, scale);
         double half = w / 2 / scale;
