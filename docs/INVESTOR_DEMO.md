@@ -45,9 +45,13 @@ Choose **Play again** and walk into a red tile on purpose. The spotlight closes,
 
 > "Failure is quick and funny. It costs a life, not your progress."
 
+![Caught](images/caught.jpg)
+
 ### 4. Depth (90 seconds)
 
 Open the city map and start **The Observatory**.
+
+![City map](images/city-map.jpg)
 
 > "Six levels later it is the same rule with more to read: cameras, locked doors, and a terminal that switches the whole network off."
 
@@ -60,6 +64,8 @@ Press **1** to drop smoke, or throw a lure coin with **2** and a direction. Then
 Open the **Black Market** and point out the upgrades.
 
 > "Three stars per level, a rank, and gold for permanent upgrades. A replay pays only if you beat your best."
+
+![Black Market](images/black-market.jpg)
 
 ## Questions to expect
 

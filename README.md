@@ -8,6 +8,7 @@ A turn-based stealth heist for the desktop. The guards only move when you do, so
 | --- | --- |
 | ![Lantern Row](docs/images/lantern-row.jpg) | ![The Observatory](docs/images/observatory.jpg) |
 | ![The Regent's Palace](docs/images/palace.jpg) | ![The Grand Vault](docs/images/grand-vault.jpg) |
+| ![Customs House](docs/images/customs-house.jpg) | ![The Foundry](docs/images/foundry.jpg) |
 
 ## Play
 
