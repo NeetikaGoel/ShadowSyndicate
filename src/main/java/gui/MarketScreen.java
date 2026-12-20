@@ -34,6 +34,7 @@ final class MarketScreen extends Screen {
     private final Sprites.Layer[] bodies = new Sprites.Layer[ICONS.length];
     private final Reel keeper = new Reel();
     private final Sprites.Layer shop = new Sprites.Layer();
+    private final Sprites.Layer front = new Sprites.Layer();
     private final Particles coins = new Particles();
     private String line;
     private double lineAge;
@@ -102,7 +103,11 @@ final class MarketScreen extends Screen {
     void paint(Graphics2D g, double w, double h) {
         double stall = Math.min(440, w * 0.235);
         double counter = h - 330;
-        shop.draw(g, "", 0, 0, w, h, p -> paintShop(p, w, h, stall, counter));
+        shop.draw(g, "", 0, 0, w, h, p -> {
+            paintShop(p, w, h, stall, counter);
+            Art.goldText(p, "Black Market", 70, 104, 64, LEFT);
+            Art.icon(p, Art.Icon.COINS, w - 250, 78, 52);
+        });
 
         boolean talking = lineAge < Math.min(3, line.length() * 0.045);
         double joy = Math.max(0, 1 - soldAge / 1.6);
@@ -110,8 +115,10 @@ final class MarketScreen extends Screen {
             Art.glow(p, stall / 2 + 20, (counter - 150) * 0.5, 300, new Color(255, 170, 80), 0.36 + 0.05 * Math.sin(time * 6));
             Portraits.magpie(p, stall / 2 + 4, counter - 146, Math.min(1.24, (counter - 200) / 425), time, talking, joy);
         });
-        awning(g, stall);
-        counterTop(g, stall, counter, h);
+        front.draw(g, "", 0, 0, stall + 110, h, p -> {
+            awning(p, stall);
+            counterTop(p, stall, counter, h);
+        });
 
         // Speech, typed out.
         String said = line.substring(0, (int) Math.min(line.length(), lineAge * 42));
@@ -123,8 +130,6 @@ final class MarketScreen extends Screen {
             ly += 31;
         }
 
-        Art.goldText(g, "Black Market", 70, 104, 64, LEFT);
-        Art.icon(g, Art.Icon.COINS, w - 250, 78, 52);
         Art.shadowText(g, String.valueOf(Math.round(shownBank)), w - 210, 94, Art.bold(44), Art.GOLD, LEFT);
         double gx = 70 + stall + 40;
         double cw = (w - gx - 60 - 26) / 2;

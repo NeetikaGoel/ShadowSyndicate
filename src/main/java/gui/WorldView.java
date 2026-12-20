@@ -62,6 +62,9 @@ final class WorldView {
         Direction dir;
         GuardMode mood = GuardMode.PATROL;
         double moodAge = 9;
+        String line = "";
+        Color lineColor = Color.WHITE;
+        double lineAge = 9;
 
         Mover(int row, int col, Direction dir) {
             this.dir = dir;
@@ -89,6 +92,7 @@ final class WorldView {
         void update(double dt) {
             t = Math.min(1, t + dt / MOVE_TIME);
             moodAge += dt;
+            lineAge += dt;
             double delta = Math.IEEEremainder(angleOf(dir) - angle, Math.PI * 2);
             angle += delta * Math.min(1, dt * 14);
         }
@@ -173,6 +177,19 @@ final class WorldView {
     double playerY() { return player.y(); }
     double[] screenOfPlayer() { return new double[]{left + player.x() * scale, top + (player.y() - 28) * scale}; }
     boolean isMoving() { return player.t < 1; }
+
+    /** Gives a guard, or with a negative index a rival, something to say. */
+    void speak(int index, String text, Color color) {
+        List<Mover> cast = index < 0 ? rivals : guards;
+        int at = index < 0 ? -index - 1 : index;
+        if (at >= cast.size()) return;
+        Mover m = cast.get(at);
+        m.line = text;
+        m.lineColor = color;
+        m.lineAge = 0;
+    }
+
+    private static boolean isSpeaking(Mover m) { return m.lineAge < 1.2 + m.line.length() * 0.05; }
 
     /** Threat to a tile this turn. */
     int threatAt(int row, int col) { return threat[row][col]; }
@@ -556,8 +573,10 @@ final class WorldView {
         for (Runnable draw : draws) draw.run();
         for (int i = 0; i < s.getGuards().size(); i++) {
             Guard guard = s.getGuards().get(i);
-            if (guard.isAlive()) bubble(g, guards.get(i), guard.getMode());
+            if (guard.isAlive() && !isSpeaking(guards.get(i))) bubble(g, guards.get(i), guard.getMode());
         }
+        for (int i = 0; i < s.getGuards().size(); i++) if (s.getGuards().get(i).isAlive()) speech(g, guards.get(i));
+        for (int i = 0; i < s.getThieves().size(); i++) if (s.getThieves().get(i).isAlive()) speech(g, rivals.get(i));
     }
 
     /** Idle figures breathe a little; walking ones already bob. */
@@ -572,6 +591,26 @@ final class WorldView {
         while (at < depths.size() && depths.get(at) <= depth) at++;
         depths.add(at, depth);
         draws.add(at, draw);
+    }
+
+    /** A speech bubble above a figure, kept inside the board. */
+    private void speech(Graphics2D g, Mover m) {
+        if (!isSpeaking(m)) return;
+        g.setFont(Art.bold(19));
+        double w = g.getFontMetrics().getStringBounds(m.line, g).getWidth() + 24;
+        double x = m.x();
+        double y = Math.max(22, m.y() - 92);
+        double shift = Art.clamp(0, w / 2 + 4 - x, manager.getState().getGrid().getCols() * T - w / 2 - 4 - x);
+        double pop = Art.easeBack(m.lineAge / 0.18);
+        AffineTransform old = g.getTransform();
+        g.translate(x, y);
+        g.scale(pop, pop);
+        fill(g, new Color(10, 9, 22), round(shift - w / 2 - 2.5, -18.5, w + 5, 35, 17));
+        fill(g, new Color(10, 9, 22), poly(-9, 14, 9, 14, 0, 28));
+        fill(g, m.lineColor, round(shift - w / 2, -16, w, 30, 14));
+        fill(g, m.lineColor, poly(-6, 13, 6, 13, 0, 23));
+        Art.text(g, m.line, shift, 6, Art.bold(19), new Color(20, 12, 24), Art.Align.CENTER);
+        g.setTransform(old);
     }
 
     private void bubble(Graphics2D g, Mover m, GuardMode mode) {

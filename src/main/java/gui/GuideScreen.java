@@ -3,6 +3,7 @@ package gui;
 import static gui.Art.Align.LEFT;
 
 import enums.Direction;
+import enums.Feature;
 import enums.GuardType;
 import enums.ItemType;
 import java.awt.BasicStroke;
@@ -21,11 +22,21 @@ final class GuideScreen extends Screen {
         final String title;
         final String text;
         final Sketch sketch;
+        final Feature feature;
+
+        /** An entry acted out by the same little scenes the market and the briefings use. */
+        Entry(String title, String text, Feature feature) {
+            this.title = title;
+            this.text = text;
+            this.feature = feature;
+            sketch = null;
+        }
 
         Entry(String title, String text, Sketch sketch) {
             this.title = title;
             this.text = text;
             this.sketch = sketch;
+            feature = null;
         }
     }
 
@@ -61,10 +72,7 @@ final class GuideScreen extends Screen {
                 }),
             new Entry("Wait and rewind",
                 "Space waits one turn. Z takes back your last turn, even a fatal one, but rewinds are limited.",
-                (g, t) -> {
-                    Art.icon(g, Art.Icon.TURN, 48, 64, 62, Art.TEXT);
-                    Art.icon(g, Art.Icon.HOURGLASS, 142, 64, 66);
-                }),
+                Feature.REWIND),
             new Entry("Three lives",
                 "Being caught costs a life and sends you back to the entrance. You keep everything you stole.",
                 (g, t) -> {
@@ -107,46 +115,22 @@ final class GuideScreen extends Screen {
                     }
                 }),
             new Entry("Use the dark",
-                "Curtained alcoves hide you from everyone except a guard right beside you or one already chasing.",
-                (g, t) -> {
-                    floor(g);
-                    Art.fill(g, new Color(7, 6, 22, 210), Art.round(66, 34, 60, 60, 14));
-                    Art.outline(g, Art.VIOLET, 1.6, Art.round(66, 34, 60, 60, 14));
-                    ActorArt.player(g, 96, 82, Direction.DOWN, 0, t, true);
-                }),
+                "Curtained alcoves hide you from calm guards, even close ones. Guards who are searching look two tiles in.",
+                Feature.SHADOW),
             new Entry("Strike from behind",
                 "Walk into a guard who is not facing you to knock them out. It wears your blade, and others notice a body.",
-                (g, t) -> {
-                    floor(g);
-                    ActorArt.body(g, GuardType.WATCHMAN, 136, 80, t, false);
-                    ActorArt.player(g, 60, 82, Direction.RIGHT, 0, t, false);
-                })
+                Feature.TAKEDOWN)
         },
         {
             new Entry("Smoke bomb  [1]",
                 "Fills your tile and its four neighbors for five turns. Nobody sees into it, out of it or through it.",
-                (g, t) -> {
-                    floor(g);
-                    ActorArt.player(g, 96, 82, Direction.DOWN, 0, t, true);
-                    for (int i = 0; i < 9; i++) {
-                        Art.fill(g, new Color(180, 190, 224, 110), Art.oval(96 + Math.cos(t * 0.6 + i) * 46, 62 + Math.sin(t * 0.8 + i * 2) * 22, 25, 22));
-                    }
-                }),
+                Feature.SMOKE),
             new Entry("Lure coin  [2]",
-                "Press 2, then a direction. It flies up to five tiles, and guards who hear it walk over to look.",
-                (g, t) -> {
-                    floor(g);
-                    double k = t % 1.4 / 1.4;
-                    Art.icon(g, Art.Icon.LURE, 30 + k * 130, 70 - Math.sin(k * Math.PI) * 44, 30);
-                }),
+                "Press 2, then a direction. It flies up to five tiles, and guards who hear it walk over. A captain falls for it once.",
+                Feature.LURE),
             new Entry("Shadow dash  [3]",
                 "Press 3, then a direction. You cross two tiles in one turn, and nothing sees or trips on the middle one.",
-                (g, t) -> {
-                    floor(g);
-                    double k = Math.min(1, t % 1.6 / 0.25);
-                    for (int i = 0; i < 4; i++) Art.fill(g, Art.alpha(Art.TEAL, 0.14 * i), Art.oval(k * 128 - 2 + i * 9, 60, 15, 26));
-                    ActorArt.player(g, 32 + k * 128, 82, Direction.RIGHT, k < 1 ? k * 6 : 0, t, false);
-                }),
+                Feature.DASH),
             new Entry("Whetstone",
                 "Some levels hide one. It restores half of your blade, enough for at least one more takedown.",
                 (g, t) -> {
@@ -158,61 +142,43 @@ final class GuideScreen extends Screen {
                 (g, t) -> Art.icon(g, Art.Icon.COINS, 96, 64, 84)),
             new Entry("Keycards and doors",
                 "A keycard opens any one door. Walk into the door to unlock it. This takes a turn.",
-                (g, t) -> {
-                    floor(g);
-                    ActorArt.item(g, ItemType.KEYCARD, 40, 62, t);
-                    ActorArt.door(g, 104, 32, 0, Art.GOLD, t);
-                })
+                Feature.KEYCARD)
         },
         {
             new Entry("Watchman",
                 "Walks a fixed route and sees four tiles ahead. A takedown wears your blade by 35%.",
-                (g, t) -> {
-                    floor(g);
-                    ActorArt.guard(g, GuardType.WATCHMAN, 96, 84, Direction.DOWN, t * 5, t, false);
-                }),
+                Feature.WATCHMAN),
             new Entry("Sentry",
                 "Never leaves the post but turns on a steady rhythm. Count the turns, then pass behind.",
-                (g, t) -> {
-                    floor(g);
-                    ActorArt.guard(g, GuardType.SENTRY, 96, 84, t % 3 < 1.5 ? Direction.LEFT : Direction.RIGHT, 0, t, false);
-                }),
+                Feature.SENTRY),
             new Entry("Captain",
                 "Sees five tiles and wears armor. A takedown costs 70% of your blade.",
-                (g, t) -> {
-                    floor(g);
-                    ActorArt.guard(g, GuardType.CAPTAIN, 96, 84, Direction.DOWN, 0, t, false);
-                }),
+                Feature.CAPTAIN),
             new Entry("The Magpie",
-                "A rival thief who takes the nearest gold, one step every other turn. Bump into them to take it all back.",
+                "A rival thief, one step every other turn. Once loaded they run from you, so corner them and take it all back.",
+                Feature.RIVAL),
+            new Entry("Captains count the gold",
+                "A captain who sees an empty spot where gold used to be goes looking. It works on gold the Magpie took, too.",
+                Feature.MEMORY),
+            new Entry("Guards think together",
+                "Lose one and they follow the way you were heading. When an alarm rings they split up, and may cover the open exit.",
                 (g, t) -> {
                     floor(g);
-                    ActorArt.rival(g, 96, 84, Direction.RIGHT, t * 6, t, 100);
+                    ActorArt.exit(g, 128, 32, t, true);
+                    ActorArt.guard(g, GuardType.WATCHMAN, 112, 84, Direction.LEFT, 0, t, true);
+                    ActorArt.guard(g, GuardType.WATCHMAN, 20 + 34 * Art.wave(t, 1.6), 84, Direction.RIGHT, t * 9, t, true);
                 })
         },
         {
             new Entry("Laser",
                 "Crossing a live beam raises the alarm. Some beams pulse. A fast blink means it is about to switch on.",
-                (g, t) -> {
-                    floor(g);
-                    boolean on = t % 2 < 1.1;
-                    Art.line(g, Art.alpha(Art.RED, on ? 0.95 : 0.25), 4, 96, 34, 96, 94);
-                    if (on) Art.glow(g, 96, 64, 50, Art.RED, 0.4);
-                }),
+                Feature.LASER),
             new Entry("Camera",
                 "Sweeps a violet cone. It cannot catch you, but it sends the two nearest guards to your position.",
-                (g, t) -> {
-                    floor(g);
-                    threat(g, 64, Art.VIOLET);
-                    threat(g, 128, Art.VIOLET);
-                    ActorArt.camera(g, 32, 62, Math.sin(t) * 0.4, t, false);
-                }),
+                Feature.CAMERA),
             new Entry("Terminal",
                 "Step on it to shut down every laser and camera wired to the network. A few run on their own power.",
-                (g, t) -> {
-                    floor(g);
-                    ActorArt.terminal(g, 64, 32, t, false);
-                }),
+                Feature.TERMINAL),
             new Entry("Crates and walls",
                 "They block both movement and sight. A closed door does too.",
                 (g, t) -> {
@@ -234,15 +200,18 @@ final class GuideScreen extends Screen {
                     Art.outline(g, Art.GOLD, 5, Art.oval(96, 64, 46, 46));
                     Art.text(g, "S", 96, 86, Art.display(62), Art.GOLD, Art.Align.CENTER);
                 }),
-            new Entry("Bonuses",
-                "Extra gold for staying within par and for leaving every guard standing.",
+            new Entry("Bonuses and replays",
+                "Extra gold for staying within par and for leaving every guard standing. Replays pay for beating your best.",
                 (g, t) -> Art.icon(g, Art.Icon.COINS, 96, 64, 84)),
-            new Entry("Replays",
-                "Beat your best payout on a level to bank the difference.",
-                (g, t) -> Art.icon(g, Art.Icon.HOURGLASS, 96, 64, 78))
+            new Entry("The Magpie's dares",
+                "Every heist has one optional dare. Win it for 100 gold and a wax seal on the city map.",
+                (g, t) -> CityMap.seal(g, 96, 64, 44 + 3 * Math.sin(t * 3)))
         }
     };
 
+    private final Reel[] stages = new Reel[6];
+    private final Sprites.Layer[] cards = new Sprites.Layer[6];
+    private final Sprites.Layer backdrop = new Sprites.Layer();
     private final Screen parent;
     private int page;
     private double pageAge;
@@ -250,6 +219,10 @@ final class GuideScreen extends Screen {
     GuideScreen(GameCanvas canvas, Screen parent) {
         super(canvas);
         this.parent = parent;
+        for (int i = 0; i < stages.length; i++) {
+            stages[i] = new Reel();
+            cards[i] = new Sprites.Layer();
+        }
         for (int i = 0; i < TABS.length; i++) {
             int index = i;
             buttons.add(new Button(TABS[i], () -> open(index)));
@@ -296,8 +269,10 @@ final class GuideScreen extends Screen {
 
     @Override
     void paint(Graphics2D g, double w, double h) {
-        Skyline.paint(g, w, h, time, 0.78, false);
-        Art.goldText(g, "Field Guide", 70, 104, 64, LEFT);
+        backdrop.draw(g, "", 0, 0, w, h, p -> {
+            Skyline.paint(p, w, h, 0, 0.78, false);
+            Art.goldText(p, "Field Guide", 70, 104, 64, LEFT);
+        });
         buttons.get(TABS.length).at(w - 240, 56, 170, 52).draw(g);
         double tab = (w - 140 - (TABS.length - 1) * 12) / TABS.length;
         for (int i = 0; i < TABS.length; i++) buttons.get(i).at(70 + i * (tab + 12), 142, tab, 52).draw(g);
@@ -311,16 +286,30 @@ final class GuideScreen extends Screen {
             double x = 70 + (i % 2) * (cw + 26);
             double y = 226 + (i / 2) * (ch + 24) + (1 - in) * 26;
             Composite old = Art.fade(g, in);
-            Art.panel(g, x, y, cw, ch);
-            Art.fill(g, new Color(8, 9, 22, 180), Art.round(x + 20, y + 20, 250, ch - 40, 16));
-            Graphics2D s = (Graphics2D) g.create();
-            s.clip(Art.round(x + 20, y + 20, 250, ch - 40, 16));
-            s.translate(x + 145 - 96 * 1.2, y + ch / 2 - 64 * 1.2);
-            s.scale(1.2, 1.2);
-            entries[i].sketch.draw(s, time);
-            s.dispose();
-            Art.shadowText(g, entries[i].title, x + 296, y + 58, Art.bold(27), Art.GOLD, LEFT);
-            Art.paragraph(g, entries[i].text, x + 296, y + 98, cw - 326, Art.body(21), Art.TEXT);
+            double sw = Math.min(400, cw * 0.44);
+            double sh = ch - 32;
+            Entry entry = entries[i];
+            int seat = i;
+            cards[i].draw(g, page + "", x - 5, y - 5, cw + 14, ch + 18, p -> {
+                p.translate(5, 5);
+                Art.panel(p, 0, 0, cw, ch);
+                double tx = sw + 40;
+                Art.shadowText(p, entry.title, tx, 50, Art.bold(cw < 760 ? 23 : 27), Art.GOLD, LEFT);
+                Art.paragraph(p, entry.text, tx, 86, cw - sw - 64, Art.body(cw < 760 ? 18 : 21), Art.TEXT);
+            });
+            stages[i].draw(g, time, x + 16, y + 16, sw, sh, p -> {
+                if (entry.feature != null) {
+                    Demos.play(p, entry.feature, 0, 0, sw, sh, time + seat * 1.1);
+                    return;
+                }
+                p.clip(Art.round(0, 0, sw, sh, 16));
+                Art.vertical(p, new Color(20, 22, 48), new Color(9, 10, 24), 0, sh, Art.round(0, 0, sw, sh, 16));
+                Art.glow(p, sw / 2, sh / 2, sh, new Color(120, 110, 220), 0.16);
+                double size = sh / 150;
+                p.translate(sw / 2 - 96 * size, sh / 2 - 64 * size);
+                p.scale(size, size);
+                entry.sketch.draw(p, time);
+            });
             g.setComposite(old);
         }
         Art.text(g, "Left and right arrows change page", w / 2, h - 26, Art.body(18), Art.MUTED, Art.Align.CENTER);

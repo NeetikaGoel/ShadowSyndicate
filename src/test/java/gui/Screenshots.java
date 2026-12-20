@@ -45,15 +45,19 @@ public final class Screenshots {
         }
         shoot(canvas, new SettingsScreen(canvas, map), "settings", 1);
         shoot(canvas, new EndingScreen(canvas), "ending", 4);
-        shoot(canvas, new PlayScreen(canvas, GameInitializer.initializeGame(2, profile)), "briefing", 3);
+        for (int id : new int[]{3, 5, 9}) {
+            shoot(canvas, new PlayScreen(canvas, GameInitializer.initializeGame(id, profile)), "briefing" + id, 4);
+        }
         for (int id = 1; id <= LevelManager.count(); id++) {
             PlayScreen play = new PlayScreen(canvas, GameInitializer.initializeGame(id, profile));
             play.skipBriefing();
             shoot(canvas, play, "play" + id, 1);
         }
-        replay(canvas, 1, "RRRDDDRDRRUURDRDDRRRDRULLUUDDLLUUUUURRRRRDDRDDDD", "win", 4);
+        // A perfect run on a fresh save.
+        GameCanvas fresh = new GameCanvas(null, new PlayerProfile());
+        replay(fresh, 7, "DDDDDDRRDDDDLLUURWWWRRRDDRRRRRRUWULUULUUDDRRUURRUURRUURRRDDDDDLDDLLDRRDDRRUURRUDDD", "win", 4);
         replay(canvas, 2, "DDRDLDDDDUURRRDDRRR", "mid", 0.3);
-        PlayScreen risky = replay(canvas, 1, "RRRDDDRDRRUURDRUUU", "spotted", 0.1);
+        PlayScreen risky = replay(canvas, 1, "RRRDDDRDRRUURDRUUUWW", "spotted", 0.1);
         for (int i = 0; i < 20 && !risky.isCaught(); i++) {
             risky.perform('W');
             for (int k = 0; k < 12 && !risky.isCaught(); k++) canvas.step(0.016);

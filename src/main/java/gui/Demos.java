@@ -307,7 +307,7 @@ final class Demos {
             p.dispose();
             Art.shadowText(g, "« TAKE IT BACK", 34, 42, Art.bold(20), new Color(200, 224, 255), Art.Align.LEFT);
         }
-        if (t > 5.5) shout(g, t, 5.5, -60, 36, "NEVER HAPPENED", Art.TEAL, 18);
+        if (t > 5.5) shout(g, t, 5.5, -78, 34, "NEVER HAPPENED", Art.TEAL, 15);
     }
 
     private static void lure(Graphics2D g, double t, double time, double off) {

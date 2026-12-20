@@ -10,6 +10,7 @@ import audio.Track;
 import entities.Guard;
 import entities.Player;
 import enums.Direction;
+import enums.Feature;
 import enums.GuardMode;
 import enums.ItemType;
 import game.ActionResult;
@@ -29,6 +30,7 @@ import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.List;
 import util.SaveFiles;
@@ -49,7 +51,11 @@ final class PlayScreen extends Screen {
     private final Deque<Runnable> queue = new ArrayDeque<>();
     private final Deque<Direction> autopilot = new ArrayDeque<>();
     private final Button begin;
+    private final Briefing briefing;
+    private final Chatter chatter;
 
+    private static final Color BRIEFING_VEIL = new Color(5, 6, 16, 225);
+    private final Sprites.Layer frozen = new Sprites.Layer();
     private final Sprites.Layer backdrop = new Sprites.Layer();
     private final Sprites.Layer bottomBar = new Sprites.Layer();
     private Phase phase = Phase.BRIEFING;
@@ -70,6 +76,9 @@ final class PlayScreen extends Screen {
     private int starsShown;
     private boolean stamped;
     private double rewindFlash;
+    private int cardsLanded;
+    private boolean dareMet;
+    private double darePulse;
 
     PlayScreen(GameCanvas canvas, GameState state) {
         super(canvas);
@@ -77,7 +86,10 @@ final class PlayScreen extends Screen {
         level = LevelManager.get(state.getCurrentLevelId());
         view = new WorldView(manager);
         view.foresight = canvas.profile.foresight;
+        chatter = new Chatter(view, level);
+        briefing = new Briefing(level, state, canvas.profile.record(level.id).dare);
         shownGold = state.getPlayer().getGold();
+        dareMet = level.dare.isMet(state);
         begin = new Button(state.getTurn() == 0 ? "BEGIN HEIST" : "RESUME HEIST", this::startPlaying).style(Button.Style.PRIMARY);
         buttons.add(begin);
         setFocus(0);
@@ -96,6 +108,11 @@ final class PlayScreen extends Screen {
         message = text;
         messageColor = color;
         messageAge = 0;
+    }
+
+    /** A remark that gives way to anything more important said in the same turn. */
+    private void mention(String text, Color color) {
+        if (messageAge > 0 || message.isEmpty()) say(text, color);
     }
 
     // ---- input ----------------------------------------------------------
@@ -272,12 +289,18 @@ final class PlayScreen extends Screen {
         flash = Math.max(0, flash - dt * 2.4);
         rewindFlash = Math.max(0, rewindFlash - dt * 1.8);
         goldPulse = Math.max(0, goldPulse - dt * 3);
+        darePulse = Math.max(0, darePulse - dt * 1.4);
         shownGold += (state().getPlayer().getGold() - shownGold) * Math.min(1, dt * 9);
         if (overlay == null || phase == Phase.CAUGHT) view.update(dt);
         if (view.isMoving() && Math.random() < dt * 14) view.particles.dust(view.playerX(), view.playerY(), 1);
         if (phase == Phase.CAUGHT) updateCaught();
         else if (phase == Phase.PLAY && overlay == null) updatePlay(dt);
         else if (phase == Phase.WON) updateResults();
+        else if (phase == Phase.BRIEFING && cardsLanded < briefing.cards() && phaseAge >= Briefing.landing(cardsLanded)) {
+            cardsLanded++;
+            Audio.play(Sound.STAMP, 1.1 + cardsLanded * 0.12, 0.6);
+        }
+        if (phase == Phase.PLAY && overlay == null) chatter.update(dt, state(), isHunted());
     }
 
     private void updatePlay(double dt) {
@@ -336,7 +359,13 @@ final class PlayScreen extends Screen {
 
     private void apply(ActionResult result) {
         boolean caught = result.has(GameEvent.Type.CAUGHT);
-        for (GameEvent event : result.getEvents()) react(event);
+        for (GameEvent event : result.getEvents()) {
+            react(event);
+            chatter.react(event);
+        }
+        boolean met = level.dare.isMet(state());
+        if (met != dareMet) darePulse = 1;
+        dareMet = met;
         if (caught) {
             queue.clear();
             autopilot.clear();
@@ -460,6 +489,10 @@ final class PlayScreen extends Screen {
                 alarm(Art.RED);
                 break;
             case BODY_FOUND: Audio.play(Sound.SPOTTED, 0.8, 0.8); say("They found a body and are searching.", Art.AMBER); break;
+            case SAW_THROUGH: mention("The captain has seen that trick. They will not fall for a coin again.", Art.AMBER); break;
+            case GOLD_MISSED: Audio.play(Sound.SPOTTED, 0.9, 0.6); mention("A captain noticed the missing gold and is looking around.", Art.AMBER); break;
+            case FOLLOWING: mention("They are following the way you ran. Turn a corner.", Art.AMBER); break;
+            case COVERING_EXIT: mention("One of them is heading for the exit.", Art.AMBER); break;
             case LURE:
                 Audio.play(Sound.LURE);
                 fx.burst(x, y, 10, Art.GOLD, 120);
@@ -543,6 +576,22 @@ final class PlayScreen extends Screen {
 
     @Override
     void paint(Graphics2D g, double w, double h) {
+        if (phase == Phase.BRIEFING && phaseAge > 0.5) {
+            // Nothing moves before the first turn, so the covered scene only needs painting once.
+            frozen.draw(g, "", 0, 0, w, h, p -> {
+                drawScene(p, w, h);
+                Art.veil(p, w, h, BRIEFING_VEIL);
+            });
+        } else {
+            drawScene(g, w, h);
+            if (phase == Phase.BRIEFING) Art.veil(g, w, h, Art.alpha(BRIEFING_VEIL, 0.88 * Art.easeOut(phaseAge / 0.45)));
+        }
+        if (phase == Phase.CAUGHT) drawCaught(g, w, h);
+        if (phase == Phase.BRIEFING) briefing.draw(g, w, h, phaseAge, time, begin);
+        if (phase == Phase.WON) drawResults(g, w, h);
+    }
+
+    private void drawScene(Graphics2D g, double w, double h) {
         TileArt.Look look = TileArt.look(level.theme);
         backdrop.draw(g, "", 0, 0, w, h, p -> Art.vertical(p, look.sky, Art.INK, 0, h, new Rectangle2D.Double(0, 0, w, h)));
         double jolt = canvas.profile.screenShake ? shake * shake * 13 : 0;
@@ -556,11 +605,9 @@ final class PlayScreen extends Screen {
         drawMessage(g, w, h);
         Player p = state().getPlayer();
         String status = p.getLives() + "/" + p.getWeapon().getEffectiveness() + "/" + p.getKeys() + "/" + p.getSmokes() + "/" + p.getLures() + "/"
-                + p.getDashes() + "/" + state().getRewindsLeft() + "/" + aim + view.foresight;
+                + p.getDashes() + "/" + state().getRewindsLeft() + "/" + aim + view.foresight
+                + state().getRewindsUsed() + state().getGadgetsUsed();
         bottomBar.draw(g, status, 0, h - 115, w, 115, layer -> drawBottomBar(layer, w, 115));
-        if (phase == Phase.CAUGHT) drawCaught(g, w, h);
-        if (phase == Phase.BRIEFING) drawBriefing(g, w, h);
-        if (phase == Phase.WON) drawResults(g, w, h);
     }
 
     private boolean isHunted() {
@@ -596,7 +643,7 @@ final class PlayScreen extends Screen {
         // Top left: where we are.
         Art.goldText(g, String.format("%02d", level.id), 34, 66, 50, LEFT);
         Art.shadowText(g, level.name.toUpperCase(), 108, 46, Art.bold(24), Art.TEXT, LEFT);
-        Art.text(g, "HEIST " + level.id + " OF " + LevelManager.count(), 108, 70, Art.body(17), Art.MUTED, LEFT);
+        dareStatus(g, 108, 70);
 
         // Top center: the score.
         int need = s.getRequiredGoldToExtract();
@@ -615,6 +662,23 @@ final class PlayScreen extends Screen {
         Art.shadowText(g, String.valueOf(s.getTurn()), w - 182, 58, Art.bold(32), turnColor, LEFT);
         Art.text(g, "TURNS", w - 34, 42, Art.bold(15), Art.MUTED, RIGHT);
         Art.text(g, "PAR " + level.par, w - 34, 64, Art.body(17), Art.MUTED, RIGHT);
+    }
+
+    /** The Magpie's dare: gold while it would count, struck out once it cannot be met. */
+    private void dareStatus(Graphics2D g, double x, double y) {
+        boolean broken = level.dare.isBroken(state());
+        Color color = broken ? new Color(112, 116, 146) : dareMet ? Art.GOLD : Art.MUTED;
+        Composite old = Art.fade(g, broken ? 0.35 : 1);
+        CityMap.seal(g, x + 9, y - 6, 9 + darePulse * 6);
+        g.setComposite(old);
+        double tw = Art.text(g, level.dare.title, x + 26, y, Art.body(17), color, LEFT);
+        if (broken) Art.line(g, color, 1.6, x + 25, y - 6, x + 27 + tw, y - 6);
+    }
+
+    /** Marks a gadget on the heist that introduces it, until it is used for the first time. */
+    private boolean isNew(Feature feature) {
+        boolean used = feature == Feature.REWIND ? state().getRewindsUsed() > 0 : state().getGadgetsUsed() > 0;
+        return !used && Arrays.asList(level.debuts).contains(feature);
     }
 
     private void drawMessage(Graphics2D g, double w, double h) {
@@ -648,12 +712,12 @@ final class PlayScreen extends Screen {
 
         // Center: gadgets.
         double sx = w / 2 - 303;
-        slot(g, sx, by, Art.Icon.SMOKE, "1", "SMOKE", p.getSmokes(), false);
-        slot(g, sx + 102, by, Art.Icon.LURE, "2", "LURE", p.getLures(), aim == Aim.LURE);
-        slot(g, sx + 204, by, Art.Icon.DASH, "3", "DASH", p.getDashes(), aim == Aim.DASH);
-        slot(g, sx + 306, by, Art.Icon.HOURGLASS, "Z", "REWIND", s.getRewindsLeft(), false);
-        slot(g, sx + 408, by, Art.Icon.TURN, "SPACE", "WAIT", -1, false);
-        slot(g, sx + 510, by, Art.Icon.EYE, "TAB", "FORESEE", -1, view.foresight);
+        slot(g, sx, by, Art.Icon.SMOKE, "1", "SMOKE", p.getSmokes(), false, isNew(Feature.SMOKE));
+        slot(g, sx + 102, by, Art.Icon.LURE, "2", "LURE", p.getLures(), aim == Aim.LURE, isNew(Feature.LURE));
+        slot(g, sx + 204, by, Art.Icon.DASH, "3", "DASH", p.getDashes(), aim == Aim.DASH, isNew(Feature.DASH));
+        slot(g, sx + 306, by, Art.Icon.HOURGLASS, "Z", "REWIND", s.getRewindsLeft(), false, isNew(Feature.REWIND));
+        slot(g, sx + 408, by, Art.Icon.TURN, "SPACE", "WAIT", -1, false, false);
+        slot(g, sx + 510, by, Art.Icon.EYE, "TAB", "FORESEE", -1, view.foresight, false);
 
         // Right: legend and menu keys.
         Art.panel(g, w - 350, by, 326, 78);
@@ -683,7 +747,7 @@ final class PlayScreen extends Screen {
         Art.text(g, text, x + 21, y + 13, Art.bold(14), Art.TEXT, LEFT);
     }
 
-    private static void slot(Graphics2D g, double x, double y, Art.Icon icon, String key, String name, int count, boolean active) {
+    private static void slot(Graphics2D g, double x, double y, Art.Icon icon, String key, String name, int count, boolean active, boolean fresh) {
         boolean usable = count != 0;
         Art.panel(g, x, y, 94, 78, active ? Art.TEAL : Art.LINE);
         if (active) Art.fill(g, Art.alpha(Art.TEAL, 0.16), Art.round(x, y, 94, 78, 22));
@@ -691,47 +755,16 @@ final class PlayScreen extends Screen {
         Art.icon(g, icon, x + 47, y + 31, 34, icon == Art.Icon.TURN || icon == Art.Icon.EYE ? Art.TEXT : null);
         Art.text(g, name, x + 47, y + 67, Art.bold(13), Art.MUTED, CENTER);
         g.setComposite(old);
+        if (fresh) {
+            Art.outline(g, Art.TEAL, 2.4, Art.round(x, y, 94, 78, 22));
+            Art.fill(g, Art.TEAL, Art.round(x + 24, y - 10, 44, 20, 10));
+            Art.text(g, "NEW", x + 46, y + 5, Art.bold(14), Art.INK, CENTER);
+        }
         Art.keycap(g, key, x - 5, y - 7, 23);
         if (count >= 0) {
             Art.fill(g, usable ? Art.GOLD : new Color(60, 62, 90), Art.oval(x + 85, y + 8, 13, 13));
             Art.text(g, String.valueOf(count), x + 85, y + 14, Art.bold(17), Art.INK, CENTER);
         }
-    }
-
-    private void drawBriefing(Graphics2D g, double w, double h) {
-        double in = Art.easeOut(phaseAge / 0.45);
-        Art.veil(g, w, h, new Color(5, 6, 16, (int) (205 * in)));
-        double pw = 1010;
-        double ph = 420 + level.tips.length * 50;
-        double x = w / 2 - pw / 2;
-        double y = h / 2 - ph / 2 + (1 - in) * 50;
-        Art.panel(g, x, y, pw, ph, Art.alpha(Art.GOLD, 0.6));
-        Art.text(g, "HEIST " + level.id, x + 250, y + 62, Art.bold(20), Art.TEAL, LEFT);
-        Art.goldText(g, level.name, x + 248, y + 112, 46, LEFT);
-
-        Graphics2D portrait = (Graphics2D) g.create();
-        portrait.clip(Art.round(x + 36, y + 36, 176, 190, 20));
-        Art.vertical(portrait, TileArt.look(level.theme).sky.brighter(), Art.INK, y + 36, y + 226, new Rectangle2D.Double(x + 36, y + 36, 176, 190));
-        Art.glow(portrait, x + 124, y + 130, 130, TileArt.look(level.theme).light, 0.35);
-        portrait.translate(x + 124, y + 232);
-        portrait.scale(3, 3);
-        ActorArt.player(portrait, 0, 0, Direction.DOWN, 0, time, false);
-        portrait.dispose();
-        Art.outline(g, Art.alpha(Art.GOLD, 0.6), 2, Art.round(x + 36, y + 36, 176, 190, 20));
-
-        String story = level.briefing.substring(0, (int) Math.min(level.briefing.length(), phaseAge * 110));
-        Art.paragraph(g, story, x + 250, y + 152, pw - 290, Art.italic(23), Art.PAPER);
-
-        double ty = y + 272;
-        Art.text(g, "FIELD NOTES", x + 40, ty, Art.bold(18), Art.GOLD, LEFT);
-        Art.line(g, Art.LINE, 1.4, x + 160, ty - 6, x + pw - 40, ty - 6);
-        for (int i = 0; i < level.tips.length; i++) {
-            double show = Art.clamp((phaseAge - 0.4 - i * 0.12) * 5, 0, 1);
-            double rowY = ty + 40 + i * 50;
-            Art.fill(g, Art.alpha(Art.TEAL, 0.9 * show), Art.poly(x + 44, rowY - 14, x + 56, rowY - 7, x + 44, rowY));
-            Art.text(g, level.tips[i], x + 74, rowY, Art.body(22), Art.alpha(Art.TEXT, show), LEFT);
-        }
-        begin.at(w / 2 - 170, y + ph - 88, 340, 58).draw(g);
     }
 
     private void drawCaught(Graphics2D g, double w, double h) {
@@ -759,8 +792,8 @@ final class PlayScreen extends Screen {
         Art.veil(g, w, h, new Color(5, 6, 16, (int) (205 * in)));
         if (in <= 0) return;
         double x = w / 2 - 400;
-        double y = h / 2 - 350 + (1 - in) * 60;
-        Art.panel(g, x, y, 800, 690, Art.alpha(Art.GOLD, 0.7));
+        double y = h / 2 - 367 + (1 - in) * 60;
+        Art.panel(g, x, y, 800, 724, Art.alpha(Art.GOLD, 0.7));
         Art.text(g, level.name.toUpperCase(), w / 2, y + 52, Art.bold(20), Art.TEAL, CENTER);
         Art.goldText(g, "CLEAN GETAWAY", w / 2, y + 112, 58, CENTER);
 
@@ -785,6 +818,8 @@ final class PlayScreen extends Screen {
         ry = row(g, x, ry, "Never seen", HeistReport.GHOST_BONUS, count, report.ghost);
         ry = row(g, x, ry, "Within par (" + report.turns + " of " + report.par + " turns)", HeistReport.PAR_BONUS, count, report.underPar);
         ry = row(g, x, ry, "No takedowns", HeistReport.MERCY_BONUS, count, report.mercy);
+        ry = row(g, x, ry, "Dare: " + level.dare.title, HeistReport.DARE_BONUS, count, report.dare);
+        if (report.dare && phaseAge > 1.9) CityMap.seal(g, x + 46, ry - 41, 14 * Art.easeBack((phaseAge - 1.9) / 0.25));
         Art.line(g, Art.LINE, 1.6, x + 70, ry - 20, x + 560, ry - 20);
         Art.text(g, "Added to your purse", x + 70, ry + 14, Art.bold(23), Art.TEXT, LEFT);
         Art.text(g, "+" + Math.round(earned * count), x + 560, ry + 14, Art.bold(27), Art.GOLD, RIGHT);
@@ -805,7 +840,7 @@ final class PlayScreen extends Screen {
             Art.text(s, report.rank(), 0, 30, Art.display(86), color, CENTER);
             s.dispose();
         }
-        for (int i = 0; i < buttons.size(); i++) buttons.get(i).at(x + 40 + i * 245, y + 606, 230, 56).draw(g);
+        for (int i = 0; i < buttons.size(); i++) buttons.get(i).at(x + 40 + i * 245, y + 640, 230, 56).draw(g);
     }
 
     private static double row(Graphics2D g, double x, double y, String label, int value, double count, boolean earnedIt) {
