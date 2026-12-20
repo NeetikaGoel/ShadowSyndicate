@@ -8,7 +8,9 @@ The prototype can be played from the title screen to the ending. It is ready to 
 | --- | --- |
 | Ten heists, story and ending | Done |
 | Guards, machines, gadgets, rival, rewind | Done |
-| Stars, ranks, upgrades, saved progress, resume | Done |
+| Stars, ranks, dares, upgrades, saved progress, resume | Done |
+| Guards that follow, split up and remember | Done |
+| Living city map, case files, animated briefings and shop | Done |
 | Drawn art, animation, lighting, full screen | Done |
 | Sound effects and reactive music | Done. Needs a listening review by a person |
 | In-game field guide | Done |
@@ -59,7 +61,7 @@ The prototype can be played from the title screen to the ending. It is ready to 
 - [ ] Color, text size and keyboard access have been reviewed with players
 - [ ] Music and effects have been reviewed by ear on speakers and headphones
 - [ ] Licenses and credits are included in the download
-- [ ] The AI assistance disclosure meets the rules of the store or course
+- [ ] The AI assistance disclosure in the README meets the rules of the chosen store
 
 ## Branches
 
@@ -75,4 +77,5 @@ Each stage is its own branch and can be built and played by itself. Each one con
 | `stage/04-ten-heist-engine` | New rules engine, ten levels and tests |
 | `stage/05-game-renderer` | All new screens, art and animation |
 | `stage/06-sound-and-music` | Audio, volume settings and packaging tasks |
-| `stage/07-docs-and-release` | These documents, demo mode and VS Code tasks. Start here |
+| `stage/07-docs-and-release` | Documents, demo mode and VS Code tasks |
+| `stage/08-living-city` | New title, city map, briefings and shop, smarter guards, dares. Start here |

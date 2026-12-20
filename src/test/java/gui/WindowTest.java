@@ -7,6 +7,7 @@ import java.awt.Toolkit;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import javax.swing.SwingUtilities;
 import util.SaveFiles;
 
@@ -98,6 +99,11 @@ public final class WindowTest {
         pause(600);
         expect(TitleScreen.class, "settings closes");
 
+        System.setProperty("shadow.unlock", "true");
+        timing("title", () -> new TitleScreen(canvas));
+        timing("map", () -> new CampaignScreen(canvas, 7));
+        timing("market", () -> new MarketScreen(canvas));
+        timing("briefing", () -> new PlayScreen(canvas, game.GameInitializer.initializeGame(3)));
         for (int id = 1; id <= LevelManager.count(); id += 3) timing(id);
         SwingUtilities.invokeAndWait(window::toggleFullscreen);
         pause(800);
@@ -112,24 +118,31 @@ public final class WindowTest {
     }
 
     private static void timing(int id) throws Exception {
-        PlayScreen[] play = new PlayScreen[1];
-        SwingUtilities.invokeAndWait(() -> {
-            play[0] = new PlayScreen(canvas, game.GameInitializer.initializeGame(id));
-            play[0].skipBriefing();
-            canvas.go(play[0]);
+        timing("level " + id, () -> {
+            PlayScreen play = new PlayScreen(canvas, game.GameInitializer.initializeGame(id));
+            play.skipBriefing();
+            return play;
         });
-        pause(900);
+    }
+
+    private static void timing(String name, Supplier<Screen> maker) throws Exception {
+        Screen[] shown = new Screen[1];
+        SwingUtilities.invokeAndWait(() -> {
+            shown[0] = maker.get();
+            canvas.go(shown[0]);
+        });
+        pause(1400);
         SwingUtilities.invokeAndWait(() -> {
             long start = System.nanoTime();
             long worst = 0;
             for (int i = 0; i < 120; i++) {
                 long before = System.nanoTime();
-                play[0].tick(0.016);
+                shown[0].tick(0.016);
                 canvas.paintImmediately(0, 0, canvas.getWidth(), canvas.getHeight());
                 Toolkit.getDefaultToolkit().sync();
                 worst = Math.max(worst, System.nanoTime() - before);
             }
-            System.out.printf("  level %d at %dx%d: %.1f ms per frame, worst %.1f%n", id, canvas.getWidth(), canvas.getHeight(),
+            System.out.printf("  %s at %dx%d: %.1f ms per frame, worst %.1f%n", name, canvas.getWidth(), canvas.getHeight(),
                     (System.nanoTime() - start) / 120e6, worst / 1e6);
         });
     }

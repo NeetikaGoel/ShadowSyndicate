@@ -115,7 +115,7 @@ final class GuideScreen extends Screen {
                     }
                 }),
             new Entry("Use the dark",
-                "Curtained alcoves hide you from calm guards, even close ones. Guards who are searching look two tiles in.",
+                "Curtained alcoves hide you, unless a guard looks in from right beside you. Searching guards see in from two tiles away.",
                 Feature.SHADOW),
             new Entry("Strike from behind",
                 "Walk into a guard who is not facing you to knock them out. It wears your blade, and others notice a body.",

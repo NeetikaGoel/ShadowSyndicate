@@ -23,7 +23,7 @@ Nothing is random. The same moves always give the same result.
 | Violet | In a camera's view | Alarm: the 2 nearest guards come to look |
 
 - Views start one tile wide and widen every two tiles. Walls, crates, closed doors and smoke block them.
-- Shadow alcoves hide the player unless a guard is right beside them or already chasing.
+- Shadow alcoves hide the player, unless a guard or camera looks in from the next tile. A searching guard sees in from 2 tiles away, and a guard who is already chasing is not fooled at any distance.
 - Crossing a live laser raises the same alarm as a camera.
 - Being spotted or setting off an alarm loses the Never Seen star. Rewinding past the mistake restores it.
 - When the player is caught, guards return to their posts. Stolen gold is kept.
@@ -34,12 +34,18 @@ Nothing is random. The same moves always give the same result.
 | --- | --- | --- | --- |
 | Watchman | 4 tiles | 35% of the blade | Walks a route |
 | Sentry | 4 tiles | 35% | Stays in place and turns on a rhythm |
-| Captain | 5 tiles | 70% | Walks a route |
-| The Magpie | Nothing | None | Takes the nearest gold pile. Bump into them to take it all back |
+| Captain | 5 tiles | 70% | Walks a route, counts the gold, and falls for a lure only once |
+| The Magpie | Nothing | None | Takes the nearest gold pile, and runs when they carry loot and you are within 2 steps. Bump into them to take it all back. Appears in heists 5, 7, 9 and 10 |
 
 Walk into a guard from behind or the side to take them down. A guard who sees a body searches the area.
 
-A guard that loses the player searches for four turns, then returns to its route.
+What guards do when they know something is wrong:
+
+- **Follow.** A guard that loses the player walks up to 3 tiles the way the player was heading, searches for four turns, then returns to its route.
+- **Split up.** When an alarm calls two guards, the first goes to the player's position. The second covers the exit if it is open, or cuts in ahead of the player.
+- **Count.** A captain who sees an empty spot where gold used to be goes to look, once for each spot. Gold taken by the Magpie counts too.
+
+Guards say what they are doing in speech bubbles. Idle small talk is only decoration.
 
 ### Tools
 
@@ -62,8 +68,19 @@ A guard that loses the player searches for four turns, then returns to its route
 | Never being seen | 150 | Yes |
 | Finishing within par | 100 | |
 | No takedowns | 50 | |
+| Winning the heist's dare | 100 | |
 
 Rank S is three stars within par. Three stars is A, two is B and one is C. A replay pays only the amount by which it beats the best payout.
+
+Every heist has one optional dare from the Magpie:
+
+| Dare | Goal | Heists |
+| --- | --- | --- |
+| Every Last Coin | Leave with all the gold | 1, 4, 7 |
+| No Second Chances | Finish without rewinding | 2, 10 |
+| Empty Hands | Finish without using a gadget | 3, 6 |
+| Rob the Robber | Take at least 50 gold back from the Magpie | 5, 9 |
+| Demotion | Take down a captain and still escape | 8 |
 
 Six upgrades are sold at the Black Market, each with two levels: more smoke, lures, dashes, lives and rewinds, and a blade that wears less.
 
@@ -76,11 +93,11 @@ Six upgrades are sold at the Black Market, each with two levels: more smoke, lur
 | 3 | Customs House | Foundry | 125 | Lure coins, keycards, crates |
 | 4 | The Gilded Ward | Mansion | 85 | Smoke, sentries |
 | 5 | The Night Market | Street | 115 | The Magpie |
-| 6 | Meridian Museum | Museum | 150 | Lasers, terminals, dashing |
-| 7 | The Observatory | Museum | 100 | Cameras |
-| 8 | The Foundry | Foundry | 150 | Captains, whetstone |
+| 6 | Meridian Museum | Museum | 150 | Tripwires, dashing |
+| 7 | The Observatory | Museum | 85 | Cameras, terminals |
+| 8 | The Foundry | Foundry | 150 | Captains and their memory, whetstone |
 | 9 | The Regent's Palace | Mansion | 105 | Everything together |
-| 10 | The Grand Vault | Vault | 155 | Golden idols, the ending |
+| 10 | The Grand Vault | Vault | 115 | Golden idols, the ending |
 
 ## Code structure
 
@@ -97,13 +114,18 @@ PlayScreen ──> GameStateManager ──> PlayScreen ──> WorldView, Partic
 | `game.GameStateManager` | The only class that changes a `GameState`. One method per player action |
 | `game.Vision` | The only definition of what can be seen. Rules and colored tiles both use it, so they always agree |
 | `game.LevelManager` | The ten levels |
+| `enums.Feature`, `game.Dare` | Things worth introducing, and the optional challenges |
 | `game.HeistReport`, `PlayerProfile` | Scoring, progress, upgrades and settings |
 | `world.LevelDefinition` | The level format |
 | `gui.GameCanvas` | Frame loop, scaling, input and fades between screens |
 | `gui.Screen` | Base class for every screen, with buttons and dialogs |
 | `gui.WorldView` | Draws a heist: movement, light, danger tiles, characters |
-| `gui.TileArt`, `ActorArt`, `Art` | The drawings. All art is Java2D code |
+| `gui.TileArt`, `ActorArt`, `Portraits`, `Art` | The drawings. All art is Java2D code |
+| `gui.Demos` | A short looping scene for every `Feature`, used by the market, the briefings and the field guide |
+| `gui.CityMap`, `Landmarks`, `LiveFeed` | The city, its ten buildings, and the live footage in each case file |
+| `gui.Briefing`, `Chatter` | The opening of a heist, and what guards say |
 | `gui.Sprites` | Keeps finished drawings as images so frames stay fast |
+| `gui.Reel` | Paints detailed animations on background threads |
 | `audio.Audio` | Mixes sound on its own thread. Does nothing if there is no sound device |
 | `audio.Sound`, `Track`, `Score` | Recipes for effects and music |
 | `util.SaveFiles` | Reads and writes `profile.json` and `heist.json` |
@@ -117,7 +139,7 @@ PlayScreen ──> GameStateManager ──> PlayScreen ──> WorldView, Partic
 
 ### Drawing speed
 
-Smooth shapes and gradients are slow to redraw every frame, so anything that does not change is kept as an image. On the development laptop a frame takes about 8 to 12 ms, which fits in the 16.7 ms available at 60 frames a second. `.\build.bat uitest` prints the timings for your computer.
+Smooth shapes and gradients are slow to redraw every frame, so anything that does not change is kept as an image. Busy menu animations are painted on background threads at about 32 pictures a second, and the window thread only copies the newest one. On the development laptop a heist frame takes about 8 to 12 ms, which fits in the 16.7 ms available at 60 frames a second. `.\build.bat uitest` prints the timings for your computer.
 
 ## Adding a level
 
@@ -133,6 +155,8 @@ Smooth shapes and gradients are slow to redraw every frame, so anything that doe
        .patrol(1, 3, 1, 6)
        .loadout(1, 0, 0)
        .par(40)
+       .debut(Feature.LURE)
+       .stakes(2, Dare.EVERY_COIN)
        .story("Briefing text.", "First tip.", "Second tip.")
    ```
 
@@ -150,14 +174,15 @@ Smooth shapes and gradients are slow to redraw every frame, so anything that doe
    | `E` | Exit | | |
 
 3. Add guards and devices with `patrol`, `circuit`, `captain`, `sentry`, `rival`, `camera`, `laser` and `pulse`. Devices in group 1 are switched off by a terminal. Group 0 devices never are.
-4. The city map has a fixed position for each level. Add one for the new level in `CampaignScreen`.
-5. Run `.\build.bat test`. It checks the map, and a search program must be able to finish the level unseen. It prints the number of turns it took; set par about 10% above that.
+4. `debut` lists up to two features for the briefing to introduce. `stakes` sets the heat from 1 to 5 and the dare.
+5. The city map needs a position for the new level in `CityMap.PLACES` and a building in `Landmarks`.
+6. Run `.\build.bat test`. It checks the map, and a search program must be able to finish the level unseen. It prints the number of turns it took; set par about 10% above that.
 
 ## Tests
 
 | Command | Checks |
 | --- | --- |
-| `.\build.bat test` | 17 rule tests, including a full unseen solution of every level, then every sound and piece of music |
+| `.\build.bat test` | 23 rule tests, including a full unseen solution of every level and of every dare, then every sound and piece of music |
 | `.\build.bat uitest` | Opens the real window, wins level 1 with key presses, saves, changes the volume, switches to full screen and measures frame time |
 
 Run the window test on a computer you are not using at that moment, because it needs the keyboard focus. It uses a temporary save folder.
