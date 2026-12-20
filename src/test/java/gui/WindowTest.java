@@ -18,6 +18,7 @@ public final class WindowTest {
 
     public static void main(String[] args) throws Exception {
         if (System.getProperty("shadow.home") == null) throw new IllegalStateException("Set -Dshadow.home to protect the real save.");
+        System.setProperty("shadow.mute", "true");
         Thread.setDefaultUncaughtExceptionHandler((thread, problem) -> FAILURE.compareAndSet(null, problem));
         SwingUtilities.invokeAndWait(() -> {
             window = new GameWindow();
@@ -80,6 +81,22 @@ public final class WindowTest {
         pause(200);
         click(canvas.getWidth() / 2, canvas.getHeight() / 2);
         pause(1500);
+
+        SwingUtilities.invokeAndWait(() -> canvas.go(new SettingsScreen(canvas, new TitleScreen(canvas))));
+        pause(700);
+        tap(KeyEvent.VK_ENTER);
+        check(canvas.profile.musicVolume == 50, "the first button should turn music down, got " + canvas.profile.musicVolume);
+        double scale = canvas.getWidth() / Math.max(1600.0, canvas.getWidth() * 1080.0 / canvas.getHeight());
+        int barY = (int) ((222 + 98 + 40) * scale);
+        int barEnd = (int) (canvas.getWidth() / 2 + (430 - 44 - 52 - 22) * scale);
+        click(barEnd, barY);
+        pause(100);
+        check(canvas.profile.effectsVolume == 100, "clicking the end of the bar should give full volume, got " + canvas.profile.effectsVolume);
+        check(SaveFiles.loadProfile().effectsVolume == 100, "volume should be saved");
+        System.out.println("  ok    volume by keyboard and mouse");
+        tap(KeyEvent.VK_ESCAPE);
+        pause(600);
+        expect(TitleScreen.class, "settings closes");
 
         for (int id = 1; id <= LevelManager.count(); id += 3) timing(id);
         SwingUtilities.invokeAndWait(window::toggleFullscreen);

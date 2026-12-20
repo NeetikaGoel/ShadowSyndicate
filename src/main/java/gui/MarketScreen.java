@@ -3,6 +3,9 @@ package gui;
 import static gui.Art.Align.CENTER;
 import static gui.Art.Align.LEFT;
 
+import audio.Audio;
+import audio.Sound;
+import audio.Track;
 import enums.Direction;
 import game.Upgrade;
 import java.awt.Color;
@@ -38,10 +41,14 @@ final class MarketScreen extends Screen {
 
     private void buy(Upgrade upgrade) {
         if (!canvas.profile.buy(upgrade)) return;
+        Audio.play(Sound.BUY);
         canvas.saveProfile();
         line = "\"" + upgrade.title + ". Excellent choice. It suits you.\"";
         rebuild();
     }
+
+    @Override
+    void enter() { Audio.music(Track.MENU); }
 
     @Override
     void back() { canvas.go(new CampaignScreen(canvas, canvas.profile.unlockedLevel())); }

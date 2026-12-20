@@ -1,4 +1,5 @@
 out/
+dist/
 sources.txt
 *.class
 .DS_Store

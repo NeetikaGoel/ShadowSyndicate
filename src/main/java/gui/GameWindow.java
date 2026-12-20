@@ -1,5 +1,6 @@
 package gui;
 
+import audio.Audio;
 import game.PlayerProfile;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
@@ -31,7 +32,13 @@ public final class GameWindow extends JFrame {
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) { quit(); }
+            @Override
+            public void windowActivated(WindowEvent e) { Audio.focused(true); }
+            @Override
+            public void windowDeactivated(WindowEvent e) { Audio.focused(false); }
         });
+        canvas.applyVolume();
+        Audio.start();
         canvas.go(new TitleScreen(canvas));
         if (profile.fullscreen) setFullscreen(true);
         else setVisible(true);

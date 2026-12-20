@@ -2,6 +2,8 @@ package gui;
 
 import static gui.Art.Align.LEFT;
 
+import audio.Audio;
+import audio.Track;
 import game.GameState;
 import game.LevelManager;
 import java.awt.Color;
@@ -25,6 +27,9 @@ final class TitleScreen extends Screen {
         buttons.add(new Button("QUIT", canvas.window == null ? () -> { } : canvas.window::quit).style(Button.Style.QUIET));
         setFocus(0);
     }
+
+    @Override
+    void enter() { Audio.music(Track.MENU); }
 
     @Override
     void back() {

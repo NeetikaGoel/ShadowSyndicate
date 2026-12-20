@@ -1,5 +1,6 @@
 package gui;
 
+import audio.Audio;
 import game.GameState;
 import game.PlayerProfile;
 import java.awt.Color;
@@ -67,6 +68,7 @@ final class GameCanvas extends JComponent {
                 screen = pending;
                 pending = null;
                 held.clear();
+                screen.enter();
             }
         } else {
             fade = Math.max(0, fade - dt / FADE);
@@ -77,13 +79,18 @@ final class GameCanvas extends JComponent {
     /** Fades to another screen. */
     void go(Screen next) {
         if (pending != null) return;
-        if (screen == null) screen = next;
-        else pending = next;
+        if (screen == null) {
+            screen = next;
+            screen.enter();
+        } else {
+            pending = next;
+        }
     }
 
     Screen current() { return screen; }
     boolean isHeld(int code) { return held.contains(code); }
     void saveProfile() { SaveFiles.saveProfile(profile); }
+    void applyVolume() { Audio.volume(profile.musicVolume, profile.effectsVolume); }
 
     /** Opens the campaign at a heist in progress or a fresh one. */
     void play(GameState state) { go(new PlayScreen(this, state)); }

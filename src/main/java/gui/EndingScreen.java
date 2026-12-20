@@ -2,6 +2,8 @@ package gui;
 
 import static gui.Art.Align.CENTER;
 
+import audio.Audio;
+import audio.Track;
 import game.LevelManager;
 import java.awt.Color;
 import java.awt.Composite;
@@ -14,6 +16,9 @@ final class EndingScreen extends Screen {
         buttons.add(new Button("BACK TO THE CITY", this::back).style(Button.Style.PRIMARY));
         setFocus(0);
     }
+
+    @Override
+    void enter() { Audio.music(Track.MENU); }
 
     @Override
     void back() { canvas.go(new CampaignScreen(canvas, LevelManager.count())); }

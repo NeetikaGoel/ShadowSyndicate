@@ -1,5 +1,7 @@
 package gui;
 
+import audio.Audio;
+import audio.Sound;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.event.KeyEvent;
@@ -42,6 +44,8 @@ abstract class Screen {
     void moved(double x, double y) { }
     void clicked(double x, double y) { }
     void dragged(double x, double y) { }
+    /** This screen has just become the current one. */
+    void enter() { }
     /** The window is closing or losing this screen. */
     void leave() { }
 
@@ -71,6 +75,7 @@ abstract class Screen {
         List<Button> active = activeButtons();
         for (int i = 0; i < active.size(); i++) {
             if (active.get(i).contains(x, y)) {
+                if (focus != i && active.get(i).enabled) Audio.play(Sound.HOVER);
                 focus = i;
                 return active.get(i).enabled;
             }
@@ -81,7 +86,7 @@ abstract class Screen {
     final boolean press(double x, double y) {
         for (Button button : new ArrayList<>(activeButtons())) {
             if (!button.contains(x, y)) continue;
-            if (button.enabled) button.action.run();
+            activate(button);
             return true;
         }
         return overlay != null;
@@ -103,10 +108,16 @@ abstract class Screen {
                 at = Math.floorMod(at + (next ? 1 : -1), size);
                 if (active.get(at).enabled) break;
             }
+            if (focus != at) Audio.play(Sound.HOVER);
             focus = at;
         } else if (code == KeyEvent.VK_ENTER || code == KeyEvent.VK_SPACE) {
-            if (focus >= 0 && focus < active.size() && active.get(focus).enabled) active.get(focus).action.run();
+            if (focus >= 0 && focus < active.size()) activate(active.get(focus));
         }
+    }
+
+    private static void activate(Button button) {
+        Audio.play(button.enabled ? Sound.CLICK : Sound.DENIED);
+        if (button.enabled) button.action.run();
     }
 
     private void drawOverlay(Graphics2D g, double w, double h) {

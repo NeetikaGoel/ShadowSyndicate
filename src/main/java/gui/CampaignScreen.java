@@ -4,6 +4,8 @@ import static gui.Art.Align.CENTER;
 import static gui.Art.Align.LEFT;
 import static gui.Art.Align.RIGHT;
 
+import audio.Audio;
+import audio.Track;
 import game.GameInitializer;
 import game.LevelManager;
 import game.PlayerProfile;
@@ -69,6 +71,9 @@ final class CampaignScreen extends Screen {
         play.enabled = id <= unlocked;
         preview(id);
     }
+
+    @Override
+    void enter() { Audio.music(Track.MENU); }
 
     @Override
     void back() { canvas.go(new TitleScreen(canvas)); }

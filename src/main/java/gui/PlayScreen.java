@@ -4,9 +4,13 @@ import static gui.Art.Align.CENTER;
 import static gui.Art.Align.LEFT;
 import static gui.Art.Align.RIGHT;
 
+import audio.Audio;
+import audio.Sound;
+import audio.Track;
 import entities.Guard;
 import entities.Player;
 import enums.Direction;
+import enums.GuardMode;
 import enums.ItemType;
 import game.ActionResult;
 import game.GameEvent;
@@ -64,6 +68,7 @@ final class PlayScreen extends Screen {
     private HeistReport report;
     private int earned;
     private int starsShown;
+    private boolean stamped;
     private double rewindFlash;
 
     PlayScreen(GameCanvas canvas, GameState state) {
@@ -152,6 +157,7 @@ final class PlayScreen extends Screen {
             say(wanted == Aim.LURE ? "No lure coins left." : "No dashes left.", Art.MUTED);
             return;
         }
+        Audio.play(Sound.HOVER);
         aim(aim == wanted ? Aim.NONE : wanted);
         if (aim != Aim.NONE) say("Choose a direction. Esc cancels.", aim == Aim.LURE ? Art.GOLD : Art.TEAL);
     }
@@ -248,6 +254,9 @@ final class PlayScreen extends Screen {
         else if (phase == Phase.BRIEFING || phase == Phase.WON) canvas.go(new CampaignScreen(canvas, level.id));
     }
 
+    @Override
+    void enter() { Audio.music(Track.valueOf(level.theme.name())); }
+
     /** Keeps an unfinished heist so it can be resumed from the title screen. */
     @Override
     void leave() {
@@ -256,6 +265,7 @@ final class PlayScreen extends Screen {
 
     @Override
     void update(double dt) {
+        Audio.tension(phase == Phase.PLAY && overlay == null && isHunted() ? 1 : 0);
         phaseAge += dt;
         messageAge += dt;
         shake = Math.max(0, shake - dt * 2.6);
@@ -306,6 +316,7 @@ final class PlayScreen extends Screen {
         if (phaseAge < CAUGHT_TIME) return;
         phase = Phase.PLAY;
         if (!state().isGameOver()) return;
+        Audio.play(Sound.LOSE);
         List<Button> choices = new ArrayList<>();
         if (manager.canRewind()) {
             choices.add(new Button("REWIND ONE TURN (" + state().getRewindsLeft() + ")", () -> {
@@ -345,22 +356,28 @@ final class PlayScreen extends Screen {
         Particles fx = view.particles;
         switch (e.type) {
             case BLOCKED:
+                Audio.play(Sound.BUMP);
                 view.facePlayer(state().getPlayer().getFacing());
                 autopilot.clear();
                 break;
             case DASH:
+                Audio.play(Sound.DASH);
                 for (int i = 0; i < 14; i++) {
                     double t = i / 14.0;
                     fx.trail(Art.lerp(view.playerX(), x, t), Art.lerp(view.playerY(), y + 18, t) - 22, Art.TEAL);
                 }
                 say("Shadow dash!", Art.TEAL);
                 break;
+            case STEP: Audio.play(Sound.STEP, 0.92 + Math.random() * 0.16, 1); break;
+            case WAIT: Audio.play(Sound.WAIT); break;
             case GOLD:
+                Audio.play(Sound.GOLD, 0.96 + Math.random() * 0.08, 1);
                 fx.coins(x, y, 8);
                 fx.text(x, y - 34, "+" + e.value, Art.GOLD);
                 goldPulse = 1;
                 break;
             case IDOL:
+                Audio.play(Sound.IDOL);
                 fx.coins(x, y, 22);
                 fx.ring(x, y, 70, Art.GOLD);
                 fx.text(x, y - 34, "+" + e.value, Art.GOLD);
@@ -369,33 +386,39 @@ final class PlayScreen extends Screen {
                 shake = 0.3;
                 break;
             case LEDGER:
+                Audio.play(Sound.LEDGER);
                 fx.ring(x, y, 90, Art.PAPER);
                 fx.burst(x, y, 26, Art.PAPER, 220);
                 fx.text(x, y - 40, "LEDGER PAGE", Art.PAPER);
                 say("Ledger page recovered. That is a star.", Art.PAPER);
                 break;
             case KEYCARD:
+                Audio.play(Sound.KEYCARD);
                 fx.ring(x, y, 60, new Color(110, 190, 255));
                 say("Keycard. It opens any one locked door.", new Color(140, 205, 255));
                 break;
             case PICKUP: {
+                Audio.play(Sound.PICKUP);
                 ItemType item = ItemType.values()[e.value];
                 fx.ring(x, y, 50, Art.TEAL);
                 say(item == ItemType.SMOKE ? "Smoke bomb. Press 1 to drop it." : item == ItemType.LURE
                         ? "Lure coin. Press 2 to throw it." : "Whetstone. Your blade is sharp again.", Art.TEAL);
                 break;
             }
-            case DOOR_OPENED: say("Unlocked.", new Color(140, 205, 255)); break;
+            case DOOR_OPENED: Audio.play(Sound.DOOR); say("Unlocked.", new Color(140, 205, 255)); break;
             case DOOR_LOCKED:
+                Audio.play(Sound.LOCKED);
                 say("Locked. You need a keycard.", new Color(140, 205, 255));
                 autopilot.clear();
                 break;
             case TERMINAL:
+                Audio.play(Sound.TERMINAL);
                 fx.ring(x, y, 120, Art.TEAL);
                 fx.burst(x, y, 20, Art.TEAL, 200);
                 say("Security network offline. Linked lasers and cameras are dead.", Art.TEAL);
                 break;
             case TAKEDOWN:
+                Audio.play(Sound.TAKEDOWN);
                 fx.burst(x, y, 18, Color.WHITE, 240);
                 fx.puff(x, y, 6, new Color(200, 206, 235));
                 fx.text(x, y - 44, "TAKEDOWN", Art.TEXT);
@@ -403,10 +426,12 @@ final class PlayScreen extends Screen {
                 shake = 0.45;
                 break;
             case NO_BLADE:
+                Audio.play(Sound.DENIED);
                 say("Your blade is broken. You cannot take guards down.", Art.AMBER);
                 autopilot.clear();
                 break;
             case RIVAL_ROBBED:
+                Audio.play(Sound.IDOL);
                 fx.coins(x, y, 8 + e.value / 10);
                 if (e.value > 0) fx.text(x, y - 40, "+" + e.value, Art.GOLD);
                 say(e.value > 0 ? "You took " + e.value + " gold back from the Magpie." : "The Magpie had nothing on them.", Art.GOLD);
@@ -414,45 +439,55 @@ final class PlayScreen extends Screen {
                 shake = 0.3;
                 break;
             case RIVAL_STOLE:
+                Audio.play(Sound.SNATCH);
                 fx.text(x, y - 44, "SNATCHED", Art.AMBER);
                 say("The Magpie took a pile. Catch them to get it back.", Art.AMBER);
                 break;
             case SPOTTED:
+                Audio.play(Sound.SPOTTED);
                 say("Spotted! Break their line of sight or drop smoke.", Art.AMBER);
                 alarm(Art.AMBER);
                 break;
             case CAMERA_ALARM:
+                Audio.play(Sound.ALARM);
                 say("A camera saw you. Guards are on their way.", Art.VIOLET);
                 alarm(Art.VIOLET);
                 break;
             case LASER_ALARM:
+                Audio.play(Sound.ALARM);
                 fx.burst(x, y, 16, Art.RED, 200);
                 say("Tripwire! Guards are on their way.", Art.RED);
                 alarm(Art.RED);
                 break;
-            case BODY_FOUND: say("They found a body and are searching.", Art.AMBER); break;
+            case BODY_FOUND: Audio.play(Sound.SPOTTED, 0.8, 0.8); say("They found a body and are searching.", Art.AMBER); break;
             case LURE:
+                Audio.play(Sound.LURE);
                 fx.burst(x, y, 10, Art.GOLD, 120);
                 fx.ring(x, y, 190, Art.GOLD);
                 say("Clink.", Art.GOLD);
                 break;
             case SMOKE:
+                Audio.play(Sound.SMOKE);
                 fx.puff(x, y, 26, new Color(196, 206, 236));
                 say("Smoke out. Nobody can see through it.", Art.TEXT);
                 break;
             case NOTHING_LEFT:
+                Audio.play(Sound.DENIED);
                 say("None left.", Art.MUTED);
                 break;
             case QUOTA_MET:
+                Audio.play(Sound.QUOTA);
                 fx.ring(x, y, 150, Art.GREEN);
                 say("Quota met. The exit is open!", Art.GREEN);
                 break;
-            case EXIT_LOCKED: say("The exit needs " + e.value + " more gold.", Art.AMBER); break;
+            case EXIT_LOCKED: Audio.play(Sound.LOCKED); say("The exit needs " + e.value + " more gold.", Art.AMBER); break;
             case REWIND:
+                Audio.play(Sound.REWIND);
                 rewindFlash = 1;
                 say("Time runs backwards. Rewinds left: " + e.value + ".", new Color(160, 200, 255));
                 break;
             case CAUGHT:
+                Audio.play(Sound.CAUGHT);
                 view.walkPlayer(e.row, e.col);
                 flash = 1;
                 flashColor = Art.RED;
@@ -474,6 +509,7 @@ final class PlayScreen extends Screen {
     }
 
     private void win() {
+        Audio.play(Sound.WIN);
         SaveFiles.clearHeist();
         report = new HeistReport(state());
         earned = canvas.profile.complete(report);
@@ -493,7 +529,14 @@ final class PlayScreen extends Screen {
 
     private void updateResults() {
         int due = (int) Math.min(3, Math.floor((phaseAge - 0.7) / 0.35) + 1);
-        if (due > starsShown) starsShown = due;
+        if (due > starsShown) {
+            starsShown = due;
+            if (due == 1 || (due == 2 ? report.ledger : report.ghost)) Audio.play(Sound.STAR, 0.8 + due * 0.2, 1);
+        }
+        if (!stamped && phaseAge > 2.3) {
+            stamped = true;
+            Audio.play(Sound.STAMP);
+        }
     }
 
     // ---- painting -------------------------------------------------------
@@ -520,10 +563,14 @@ final class PlayScreen extends Screen {
         if (phase == Phase.WON) drawResults(g, w, h);
     }
 
+    private boolean isHunted() {
+        if (state().getAlarmTurns() > 0) return true;
+        for (Guard guard : state().getGuards()) if (guard.isAlive() && guard.getMode() == GuardMode.CHASE) return true;
+        return false;
+    }
+
     private void vignette(Graphics2D g, double w, double h) {
-        boolean hunted = state().getAlarmTurns() > 0;
-        for (Guard guard : state().getGuards()) hunted |= guard.isAlive() && guard.getMode() == enums.GuardMode.CHASE;
-        double strength = hunted ? 0.2 + 0.16 * Math.sin(time * 6) : 0;
+        double strength = isHunted() ? 0.2 + 0.16 * Math.sin(time * 6) : 0;
         Color color = Art.RED;
         if (flash > strength) {
             strength = flash * 0.6;
